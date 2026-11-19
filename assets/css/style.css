@@ -1085,3 +1085,41 @@ body {
     from { opacity: 0; transform: translateX(30px); }
     to { opacity: 1; transform: translateX(0); }
 }
+
+/* =====================================================================
+   REPORTS & ANALYTICS CENTER - Export Engine Styles
+   ===================================================================== */
+
+.card-footer {
+    padding: 12px 24px;
+    background: var(--bg-main);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: var(--text-muted);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+#report-kpi-strip::-webkit-scrollbar { height: 4px; }
+#report-kpi-strip::-webkit-scrollbar-track { background: transparent; }
+#report-kpi-strip::-webkit-scrollbar-thumb { background: var(--primary-border); border-radius: 2px; }
+
+#report-preview-table thead { position: sticky; top: 0; z-index: 2; }
+#report-preview-table thead th {
+    background: var(--primary-darker) !important;
+    color: #fff !important;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#report-search-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+}
+
+#report-type-select option { font-weight: 600; }
+
+/* Export button styles */
+.btn:has(+ .btn) { }

@@ -1,5 +1,5 @@
 /* =====================================================================
-   TC LIMITED - Print Stylesheet (Receipts, PO, GRN, Reports)
+   TC LIMITED - Print Stylesheet (Thermal Receipts & Executive PDF Reports)
    ===================================================================== */
 
 @media screen {
@@ -8,13 +8,23 @@
     }
 }
 
+@page {
+    margin: 12mm 15mm;
+    size: A4 portrait;
+}
+
 @media print {
+    /* Hide everything on screen by default */
     body * {
-        visibility: hidden;
+        visibility: hidden !important;
     }
 
-    #printable-receipt, #printable-receipt * {
-        visibility: visible;
+    /* -------------------------------------------------------------
+       MODE 1: POS Thermal Receipt (80mm)
+       ------------------------------------------------------------- */
+    body:not(.printing-report) #printable-receipt,
+    body:not(.printing-report) #printable-receipt * {
+        visibility: visible !important;
     }
 
     #printable-receipt {
@@ -84,5 +94,195 @@
         border-top: 1px dashed #000;
         padding-top: 6px;
         font-size: 10px;
+    }
+
+    /* -------------------------------------------------------------
+       MODE 2: Executive PDF Report (A4 Document Format)
+       ------------------------------------------------------------- */
+    body.printing-report #printable-report,
+    body.printing-report #printable-report * {
+        visibility: visible !important;
+    }
+
+    #printable-report {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 9.5pt;
+        line-height: 1.4;
+        color: #0f172a;
+        background: #ffffff;
+    }
+
+    .report-print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 3px solid #16a34a;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+    }
+
+    .report-print-logo h1 {
+        font-size: 18pt;
+        font-weight: 900;
+        color: #14532d;
+        margin: 0 0 2px 0;
+        letter-spacing: -0.5px;
+    }
+
+    .report-print-logo .subtitle {
+        font-size: 9pt;
+        color: #15803d;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .report-print-meta {
+        text-align: right;
+        font-size: 8.5pt;
+        color: #475569;
+    }
+
+    .report-print-meta strong {
+        color: #0f172a;
+    }
+
+    .report-print-title-bar {
+        background: #f0fdf4;
+        border-left: 4px solid #16a34a;
+        padding: 8px 12px;
+        margin-bottom: 14px;
+    }
+
+    .report-print-title-bar h2 {
+        font-size: 13pt;
+        font-weight: 800;
+        color: #14532d;
+        margin: 0;
+    }
+
+    .report-print-title-bar .scope-info {
+        font-size: 8.5pt;
+        color: #52705d;
+        margin-top: 2px;
+    }
+
+    .report-print-kpis {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .report-print-kpi {
+        flex: 1;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        padding: 8px 10px;
+        background: #f8fafc;
+    }
+
+    .report-print-kpi .kpi-label {
+        font-size: 7.5pt;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+    }
+
+    .report-print-kpi .kpi-val {
+        font-size: 13pt;
+        font-weight: 800;
+        color: #14532d;
+        margin-top: 2px;
+    }
+
+    .report-print-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 8.5pt;
+        margin-bottom: 18px;
+    }
+
+    .report-print-table th {
+        background: #14532d !important;
+        color: #ffffff !important;
+        font-weight: 700;
+        text-align: left;
+        padding: 6px 8px;
+        border: 1px solid #0f172a;
+        font-size: 8pt;
+        text-transform: uppercase;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .report-print-table td {
+        padding: 5px 8px;
+        border: 1px solid #e2e8f0;
+        vertical-align: middle;
+    }
+
+    .report-print-table tr:nth-child(even) td {
+        background-color: #f8fafc !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .report-print-table td.text-right,
+    .report-print-table th.text-right {
+        text-align: right;
+    }
+
+    .report-print-table td.text-center,
+    .report-print-table th.text-center {
+        text-align: center;
+    }
+
+    .report-print-signoff {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 30px;
+        padding-top: 14px;
+        border-top: 1px solid #cbd5e1;
+        page-break-inside: avoid;
+    }
+
+    .sign-box {
+        width: 30%;
+        text-align: center;
+    }
+
+    .sign-line {
+        border-bottom: 1px solid #0f172a;
+        margin-bottom: 4px;
+        height: 35px;
+    }
+
+    .sign-label {
+        font-size: 8pt;
+        font-weight: 700;
+        color: #475569;
+        text-transform: uppercase;
+    }
+
+    .sign-sub {
+        font-size: 7.5pt;
+        color: #94a3b8;
+    }
+
+    .report-print-footer {
+        margin-top: 15px;
+        padding-top: 8px;
+        border-top: 1px dashed #cbd5e1;
+        font-size: 7.5pt;
+        color: #94a3b8;
+        display: flex;
+        justify-content: space-between;
+        page-break-inside: avoid;
     }
 }

@@ -1,6 +1,6 @@
 <?php
 // =====================================================================
-// TC LIMITED - Reporting & Analytics API (ABC, FIFO/WAC, Margins, Forecast)
+// TC LIMITED - Reporting & Analytics API (ABC, FIFO/WAC, Margins, Forecast, Exports)
 // =====================================================================
 
 require_once dirname(__DIR__, 2) . '/config/database.php';
@@ -10,13 +10,18 @@ header('Content-Type: application/json; charset=utf-8');
 
 $pdo = Database::getConnection();
 $action = $_GET['action'] ?? 'dashboard';
-$branchId = (int)($_GET['branch_id'] ?? $_SESSION['branch_id'] ?? 1);
+
+$branchParam = $_GET['branch_id'] ?? '';
+$isAllBranches = ($branchParam === 'all' || $branchParam === '0');
+$branchId = $isAllBranches ? 0 : (int)($branchParam ?: ($_SESSION['branch_id'] ?? 1));
+$days = (int)($_GET['days'] ?? 30);
+if ($days <= 0) $days = 30;
 
 switch ($action) {
     // 1. Executive Dashboard KPIs
     case 'dashboard':
-        // Total Stock Value (FIFO/Current Cost)
-        $valStmt = $pdo->prepare("
+        $branchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $valStmt = $pdo->query("
             SELECT 
                 COALESCE(SUM(i.quantity * pb.unit_cost), 0) as total_inventory_cost,
                 COALESCE(SUM(i.quantity * p.selling_price), 0) as total_inventory_retail,
@@ -24,68 +29,62 @@ switch ($action) {
             FROM inventory i
             JOIN products p ON i.product_id = p.id
             JOIN product_batches pb ON i.batch_id = pb.id
-            WHERE i.branch_id = ?
+            WHERE $branchClause
         ");
-        $valStmt->execute([$branchId]);
         $val = $valStmt->fetch();
 
-        // Low stock count (<= reorder point)
-        $lowStmt = $pdo->prepare("
+        $lowBranchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $lowStmt = $pdo->query("
             SELECT COUNT(*) FROM (
                 SELECT p.id
                 FROM products p
-                LEFT JOIN inventory i ON p.id = i.product_id AND i.branch_id = ?
+                LEFT JOIN inventory i ON p.id = i.product_id AND $lowBranchClause
                 WHERE p.is_active = TRUE
                 GROUP BY p.id, p.reorder_point
                 HAVING COALESCE(SUM(i.quantity), 0) <= p.reorder_point
             ) sub
         ");
-        $lowStmt->execute([$branchId]);
         $lowStockCount = (int)$lowStmt->fetchColumn();
 
-        // Expiring Soon Batches (within 7 days)
-        $expStmt = $pdo->prepare("
+        $expBranchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $expStmt = $pdo->query("
             SELECT COUNT(DISTINCT pb.id)
             FROM product_batches pb
-            JOIN inventory i ON pb.id = i.batch_id AND i.branch_id = ?
+            JOIN inventory i ON pb.id = i.batch_id AND $expBranchClause
             WHERE i.quantity > 0 AND (pb.expiry_date - CURRENT_DATE) <= 7
         ");
-        $expStmt->execute([$branchId]);
         $expiringCount = (int)$expStmt->fetchColumn();
 
-        // Monthly Spoilage & Wastage Loss
-        $wasteStmt = $pdo->prepare("
+        $wasteBranchClause = $isAllBranches ? "1=1" : "branch_id = $branchId";
+        $wasteStmt = $pdo->query("
             SELECT 
                 COALESCE(SUM(cost_loss), 0) as total_loss,
                 COALESCE(SUM(quantity), 0) as total_wasted_units
             FROM wastage_logs
-            WHERE branch_id = ? AND logged_at >= DATE_TRUNC('month', CURRENT_DATE)
+            WHERE $wasteBranchClause AND logged_at >= DATE_TRUNC('month', CURRENT_DATE)
         ");
-        $wasteStmt->execute([$branchId]);
         $waste = $wasteStmt->fetch();
 
-        // Sales Today
-        $salesStmt = $pdo->prepare("
+        $salesBranchClause = $isAllBranches ? "1=1" : "branch_id = $branchId";
+        $salesStmt = $pdo->query("
             SELECT 
                 COALESCE(SUM(total_amount), 0) as revenue_today,
                 COUNT(id) as transactions_today
             FROM sales
-            WHERE branch_id = ? AND sale_time >= CURRENT_DATE AND status = 'COMPLETED'
+            WHERE $salesBranchClause AND sale_time >= CURRENT_DATE AND status = 'COMPLETED'
         ");
-        $salesStmt->execute([$branchId]);
         $todaySales = $salesStmt->fetch();
 
-        // Category Breakdown for Chart
-        $catStmt = $pdo->prepare("
+        $catBranchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $catStmt = $pdo->query("
             SELECT c.name as category_name, COALESCE(SUM(i.quantity * pb.unit_cost), 0) as category_value
             FROM categories c
             JOIN products p ON c.id = p.category_id
-            JOIN inventory i ON p.id = i.product_id AND i.branch_id = ?
+            JOIN inventory i ON p.id = i.product_id AND $catBranchClause
             JOIN product_batches pb ON i.batch_id = pb.id
             GROUP BY c.id, c.name
             ORDER BY category_value DESC
         ");
-        $catStmt->execute([$branchId]);
         $categoryBreakdown = $catStmt->fetchAll();
 
         Auth::jsonSuccess([
@@ -103,8 +102,8 @@ switch ($action) {
 
     // 2. ABC Inventory Analysis (Pareto Classification)
     case 'abc_analysis':
-        // Calculate cumulative annual / historical revenue contribution per product
-        $stmt = $pdo->prepare("
+        $branchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $stmt = $pdo->query("
             SELECT 
                 p.id as product_id, p.sku, p.name as product_name, c.name as category_name,
                 COALESCE(SUM(si.quantity), 0) as units_sold,
@@ -113,16 +112,15 @@ switch ($action) {
             FROM products p
             JOIN categories c ON p.category_id = c.id
             LEFT JOIN sale_items si ON p.id = si.product_id
-            LEFT JOIN inventory i ON p.id = i.product_id AND i.branch_id = ?
+            LEFT JOIN inventory i ON p.id = i.product_id AND $branchClause
             WHERE p.is_active = TRUE
             GROUP BY p.id, p.sku, p.name, c.name
             ORDER BY total_revenue DESC, holding_value DESC
         ");
-        $stmt->execute([$branchId]);
         $products = $stmt->fetchAll();
 
         $totalRevenue = array_sum(array_column($products, 'total_revenue'));
-        if ($totalRevenue == 0) $totalRevenue = 1; // Prevent division by zero
+        if ($totalRevenue == 0) $totalRevenue = 1;
 
         $runningRevenue = 0.0;
         foreach ($products as &$p) {
@@ -148,29 +146,26 @@ switch ($action) {
 
     // 3. Stock Valuation: FIFO vs Weighted Average Cost (WAC)
     case 'valuation':
-        $stmt = $pdo->prepare("
+        $branchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $stmt = $pdo->query("
             SELECT 
                 p.id as product_id, p.sku, p.name, p.uom, c.name as category_name,
                 COALESCE(SUM(i.quantity), 0) as total_stock,
-                -- FIFO: Sum of remaining units * their specific batch unit cost
                 COALESCE(SUM(i.quantity * pb.unit_cost), 0) as fifo_valuation,
-                -- Weighted Average Cost: Total cost / Total units
                 CASE 
                     WHEN SUM(i.quantity) > 0 THEN SUM(i.quantity * pb.unit_cost) / SUM(i.quantity)
                     ELSE p.cost_price 
                 END as weighted_avg_unit_cost,
-                -- Retail valuation
                 COALESCE(SUM(i.quantity * p.selling_price), 0) as retail_valuation
             FROM products p
             JOIN categories c ON p.category_id = c.id
-            LEFT JOIN inventory i ON p.id = i.product_id AND i.branch_id = ?
+            LEFT JOIN inventory i ON p.id = i.product_id AND $branchClause
             LEFT JOIN product_batches pb ON i.batch_id = pb.id
             WHERE p.is_active = TRUE
             GROUP BY p.id, p.sku, p.name, p.uom, c.name, p.cost_price, p.selling_price
             HAVING COALESCE(SUM(i.quantity), 0) > 0
             ORDER BY fifo_valuation DESC
         ");
-        $stmt->execute([$branchId]);
         $rows = $stmt->fetchAll();
 
         foreach ($rows as &$r) {
@@ -186,7 +181,8 @@ switch ($action) {
 
     // 4. Fast & Slow Movers
     case 'movers':
-        $days = (int)($_GET['days'] ?? 30);
+        $branchClause = $isAllBranches ? "1=1" : "s.branch_id = $branchId";
+        $invBranchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
         $stmt = $pdo->prepare("
             SELECT 
                 p.id as product_id, p.sku, p.name, c.name as category_name,
@@ -197,19 +193,20 @@ switch ($action) {
             FROM products p
             JOIN categories c ON p.category_id = c.id
             LEFT JOIN sale_items si ON p.id = si.product_id
-            LEFT JOIN sales s ON si.sale_id = s.id AND s.branch_id = ? AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * ?)
-            LEFT JOIN inventory i ON p.id = i.product_id AND i.branch_id = ?
+            LEFT JOIN sales s ON si.sale_id = s.id AND $branchClause AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * ?)
+            LEFT JOIN inventory i ON p.id = i.product_id AND $invBranchClause
             WHERE p.is_active = TRUE
             GROUP BY p.id, p.sku, p.name, c.name
             ORDER BY units_sold DESC
         ");
-        $stmt->execute([$branchId, $days, $branchId]);
+        $stmt->execute([$days]);
         $all = $stmt->fetchAll();
 
         $fastMovers = array_slice($all, 0, 10);
         $slowMovers = array_reverse(array_slice($all, -10));
 
         Auth::jsonSuccess([
+            'all' => $all,
             'fast_movers' => $fastMovers,
             'slow_movers' => $slowMovers
         ]);
@@ -217,8 +214,9 @@ switch ($action) {
 
     // 5. Demand Forecasting & Seasonality Trends
     case 'forecasting':
-        // Calculate average daily burn rate over past 30 days and Days of Inventory (DOI)
-        $stmt = $pdo->prepare("
+        $invBranchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $salesBranchClause = $isAllBranches ? "1=1" : "s.branch_id = $branchId";
+        $stmt = $pdo->query("
             SELECT 
                 p.id as product_id, p.sku, p.name, p.reorder_point, p.max_stock_level,
                 c.name as category_name,
@@ -227,19 +225,18 @@ switch ($action) {
                 ROUND(COALESCE(sales_summary.units_sold_30d, 0) / 30.0, 2) as daily_burn_rate
             FROM products p
             JOIN categories c ON p.category_id = c.id
-            LEFT JOIN inventory i ON p.id = i.product_id AND i.branch_id = ?
+            LEFT JOIN inventory i ON p.id = i.product_id AND $invBranchClause
             LEFT JOIN (
                 SELECT si.product_id, SUM(si.quantity) as units_sold_30d
                 FROM sale_items si
                 JOIN sales s ON si.sale_id = s.id
-                WHERE s.branch_id = ? AND s.sale_time >= CURRENT_DATE - INTERVAL '30 days'
+                WHERE $salesBranchClause AND s.sale_time >= CURRENT_DATE - INTERVAL '30 days'
                 GROUP BY si.product_id
             ) sales_summary ON p.id = sales_summary.product_id
             WHERE p.is_active = TRUE
             GROUP BY p.id, p.sku, p.name, p.reorder_point, p.max_stock_level, c.name, sales_summary.units_sold_30d
             ORDER BY daily_burn_rate DESC
         ");
-        $stmt->execute([$branchId, $branchId]);
         $forecasts = $stmt->fetchAll();
 
         foreach ($forecasts as &$f) {
@@ -268,7 +265,8 @@ switch ($action) {
 
     // 6. Gross Margin by Product & Category
     case 'margins':
-        $stmt = $pdo->prepare("
+        $branchClause = $isAllBranches ? "1=1" : "s.branch_id = $branchId";
+        $stmt = $pdo->query("
             SELECT 
                 c.name as category_name,
                 p.id as product_id, p.sku, p.name as product_name,
@@ -284,13 +282,137 @@ switch ($action) {
             FROM products p
             JOIN categories c ON p.category_id = c.id
             LEFT JOIN sale_items si ON p.id = si.product_id
-            LEFT JOIN sales s ON si.sale_id = s.id AND s.branch_id = ?
+            LEFT JOIN sales s ON si.sale_id = s.id AND $branchClause
             WHERE p.is_active = TRUE
             GROUP BY c.name, p.id, p.sku, p.name
             HAVING COALESCE(SUM(si.quantity), 0) > 0
             ORDER BY gross_profit DESC
         ");
-        $stmt->execute([$branchId]);
+        Auth::jsonSuccess($stmt->fetchAll());
+        break;
+
+    // 7. Live Stock Matrix (Shelf vs Backroom)
+    case 'stock_matrix':
+        $branchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $stmt = $pdo->query("
+            SELECT 
+                p.id as product_id, p.sku, p.barcode, p.name as product_name, c.name as category_name, p.uom,
+                p.cost_price, p.selling_price, p.reorder_point, p.min_stock_level, p.max_stock_level,
+                COALESCE(SUM(CASE WHEN i.location_type = 'SHELF' THEN i.quantity ELSE 0 END), 0) as shelf_quantity,
+                COALESCE(SUM(CASE WHEN i.location_type = 'BACKROOM' THEN i.quantity ELSE 0 END), 0) as backroom_quantity,
+                COALESCE(SUM(i.quantity), 0) as total_quantity,
+                COALESCE(SUM(i.quantity * p.cost_price), 0) as total_cost_value,
+                COALESCE(SUM(i.quantity * p.selling_price), 0) as total_retail_value,
+                CASE 
+                    WHEN COALESCE(SUM(i.quantity), 0) = 0 THEN 'OUT_OF_STOCK'
+                    WHEN COALESCE(SUM(i.quantity), 0) <= p.min_stock_level THEN 'CRITICAL_LOW'
+                    WHEN COALESCE(SUM(i.quantity), 0) <= p.reorder_point THEN 'REORDER_POINT'
+                    WHEN COALESCE(SUM(i.quantity), 0) >= p.max_stock_level THEN 'OVERSTOCKED'
+                    ELSE 'OPTIMAL'
+                END as stock_status
+            FROM products p
+            JOIN categories c ON p.category_id = c.id
+            LEFT JOIN inventory i ON p.id = i.product_id AND $branchClause
+            WHERE p.is_active = TRUE
+            GROUP BY p.id, p.sku, p.barcode, p.name, c.name, p.uom, p.cost_price, p.selling_price, p.reorder_point, p.min_stock_level, p.max_stock_level
+            ORDER BY total_cost_value DESC
+        ");
+        Auth::jsonSuccess($stmt->fetchAll());
+        break;
+
+    // 8. Perishables & Expiry Risk Tracker
+    case 'perishables':
+        $branchClause = $isAllBranches ? "1=1" : "i.branch_id = $branchId";
+        $stmt = $pdo->query("
+            SELECT 
+                pb.id as batch_id, pb.batch_number, pb.manufacture_date, pb.expiry_date,
+                (pb.expiry_date - CURRENT_DATE) as days_to_expiry,
+                p.sku, p.name as product_name, c.name as category_name, p.uom,
+                pb.unit_cost, p.selling_price,
+                COALESCE(SUM(CASE WHEN i.location_type = 'SHELF' THEN i.quantity ELSE 0 END), 0) as shelf_qty,
+                COALESCE(SUM(CASE WHEN i.location_type = 'BACKROOM' THEN i.quantity ELSE 0 END), 0) as backroom_qty,
+                COALESCE(SUM(i.quantity), 0) as total_qty,
+                COALESCE(SUM(i.quantity * pb.unit_cost), 0) as at_risk_cost_value,
+                CASE 
+                    WHEN (pb.expiry_date - CURRENT_DATE) < 0 THEN 'EXPIRED'
+                    WHEN (pb.expiry_date - CURRENT_DATE) <= 2 THEN 'CRITICAL'
+                    WHEN (pb.expiry_date - CURRENT_DATE) <= 5 THEN 'WARNING'
+                    ELSE 'FRESH'
+                END as risk_tier,
+                COALESCE(prom.discount_percent, 0) as active_markdown_pct
+            FROM product_batches pb
+            JOIN products p ON pb.product_id = p.id
+            JOIN categories c ON p.category_id = c.id
+            JOIN inventory i ON pb.id = i.batch_id AND $branchClause
+            LEFT JOIN promotions prom ON p.id = prom.product_id AND CURRENT_DATE BETWEEN prom.start_date AND prom.end_date
+            WHERE i.quantity > 0 AND p.is_perishable = TRUE
+            GROUP BY pb.id, pb.batch_number, pb.manufacture_date, pb.expiry_date, p.sku, p.name, c.name, p.uom, pb.unit_cost, p.selling_price, prom.discount_percent
+            ORDER BY pb.expiry_date ASC, total_qty DESC
+        ");
+        Auth::jsonSuccess($stmt->fetchAll());
+        break;
+
+    // 9. Wastage & Spoilage Write-Off Summary
+    case 'wastage':
+        $branchClause = $isAllBranches ? "1=1" : "w.branch_id = $branchId";
+        $stmt = $pdo->prepare("
+            SELECT 
+                w.id, w.logged_at, w.quantity, w.cost_loss, w.reason_code, w.location_type, w.notes,
+                p.sku, p.name as product_name, c.name as category_name, pb.batch_number,
+                COALESCE(u.full_name, 'System') as logged_by_user, b.name as branch_name
+            FROM wastage_logs w
+            JOIN products p ON w.product_id = p.id
+            JOIN categories c ON p.category_id = c.id
+            JOIN product_batches pb ON w.batch_id = pb.id
+            LEFT JOIN users u ON w.logged_by = u.id
+            JOIN branches b ON w.branch_id = b.id
+            WHERE $branchClause AND w.logged_at >= CURRENT_DATE - (INTERVAL '1 day' * ?)
+            ORDER BY w.logged_at DESC
+        ");
+        $stmt->execute([$days]);
+        Auth::jsonSuccess($stmt->fetchAll());
+        break;
+
+    // 10. Sales Transactions & Cashier Reconciliation
+    case 'sales_reconciliation':
+        $branchClause = $isAllBranches ? "1=1" : "s.branch_id = $branchId";
+        $stmt = $pdo->prepare("
+            SELECT 
+                s.id, s.receipt_number, s.sale_time, s.payment_method,
+                s.subtotal, s.discount_amount, s.tax_amount, s.total_amount, s.status,
+                u.full_name as cashier_name, b.name as branch_name,
+                COUNT(si.id) as line_items_count,
+                COALESCE(SUM(si.quantity), 0) as total_units_sold
+            FROM sales s
+            JOIN users u ON s.cashier_id = u.id
+            JOIN branches b ON s.branch_id = b.id
+            LEFT JOIN sale_items si ON s.id = si.sale_id
+            WHERE $branchClause AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * ?)
+            GROUP BY s.id, s.receipt_number, s.sale_time, s.payment_method, s.subtotal, s.discount_amount, s.tax_amount, s.total_amount, s.status, u.full_name, b.name
+            ORDER BY s.sale_time DESC
+        ");
+        $stmt->execute([$days]);
+        Auth::jsonSuccess($stmt->fetchAll());
+        break;
+
+    // 11. Stocktake Audit & Variance Reconciliation
+    case 'stocktake_variance':
+        $branchClause = $isAllBranches ? "1=1" : "st.branch_id = $branchId";
+        $stmt = $pdo->query("
+            SELECT 
+                st.count_number, st.count_type, st.status as audit_status, st.started_at,
+                p.sku, p.name as product_name, pb.batch_number, sti.location_type,
+                sti.system_quantity, sti.counted_quantity, sti.variance_quantity,
+                sti.unit_cost, sti.variance_cost, COALESCE(sti.reason_code, 'UNRECONCILED') as reason_code,
+                b.name as branch_name
+            FROM stocktake_items sti
+            JOIN stocktakes st ON sti.stocktake_id = st.id
+            JOIN products p ON sti.product_id = p.id
+            JOIN product_batches pb ON sti.batch_id = pb.id
+            JOIN branches b ON st.branch_id = b.id
+            WHERE $branchClause
+            ORDER BY st.started_at DESC, sti.id ASC
+        ");
         Auth::jsonSuccess($stmt->fetchAll());
         break;
 

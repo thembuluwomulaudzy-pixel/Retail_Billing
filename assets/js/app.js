@@ -817,106 +817,22 @@ const TC_App = {
         }
     },
 
-    // 11. Reports & Analytics View (ABC, Valuation, Forecasting, Margins)
+    // 11. Reports & Analytics View — delegates to TC_Reports engine
     async loadReportsView() {
-        this.switchReportTab('abc');
-    },
-
-    async switchReportTab(tab) {
-        document.querySelectorAll('.report-tab-btn').forEach(b => b.classList.remove('active'));
-        const activeBtn = document.querySelector(`.report-tab-btn[data-tab="${tab}"]`);
-        if (activeBtn) activeBtn.classList.add('active');
-
-        const content = document.getElementById('report-content-container');
-        content.innerHTML = `<div style="text-align:center;padding:40px;">Loading analytical report...</div>`;
-
-        if (tab === 'abc') {
-            const res = await fetch(`api/reports.php?action=abc_analysis&branch_id=${this.currentBranchId}`);
-            const json = await res.json();
-            if (json.success) {
-                content.innerHTML = `
-                    <div style="margin-bottom:12px;font-size:13px;color:var(--text-muted);">
-                        <strong>ABC Analysis (Pareto Classification):</strong> Class A items represent top 80% revenue volume (tight control & daily FEFO verification); Class B items represent next 15%; Class C items represent lowest 5%.
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr><th>Class</th><th>Product</th><th>Category</th><th>Units Sold</th><th>Total Revenue</th><th>Cum. %</th><th>Management Action</th></tr>
-                        </thead>
-                        <tbody>
-                            ${json.data.map(i => `
-                                <tr>
-                                    <td><span class="badge-tag ${i.abc_class === 'A' ? 'critical' : (i.abc_class === 'B' ? 'warning' : 'info')}">Class ${i.abc_class}</span></td>
-                                    <td><strong>${i.product_name}</strong><br><small class="text-muted">${i.sku}</small></td>
-                                    <td>${i.category_name}</td>
-                                    <td>${i.units_sold}</td>
-                                    <td><strong>$${parseFloat(i.total_revenue).toFixed(2)}</strong></td>
-                                    <td>${i.cumulative_percentage}%</td>
-                                    <td>${i.management_priority}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                `;
+        if (window.TC_Reports) {
+            // Sync branch to the reports module
+            const branchSelect = document.getElementById('report-branch-select');
+            if (branchSelect && branchSelect.value === 'current') {
+                // already set, TC_Reports reads TC_App.currentBranchId at fetch time
             }
-        } else if (tab === 'valuation') {
-            const res = await fetch(`api/reports.php?action=valuation&branch_id=${this.currentBranchId}`);
-            const json = await res.json();
-            if (json.success) {
-                content.innerHTML = `
-                    <div style="margin-bottom:12px;font-size:13px;color:var(--text-muted);">
-                        <strong>Inventory Valuation Methods:</strong> Compares FIFO (lot/batch purchase cost) vs Weighted Average Cost (WAC) and unrealized retail value.
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr><th>Product</th><th>Category</th><th>Total Units</th><th>FIFO Valuation</th><th>WAC Valuation</th><th>Retail Value</th><th>Gross Margin Potential</th></tr>
-                        </thead>
-                        <tbody>
-                            ${json.data.map(i => `
-                                <tr>
-                                    <td><strong>${i.name}</strong><br><small class="text-muted">${i.sku}</small></td>
-                                    <td>${i.category_name}</td>
-                                    <td>${i.total_stock} ${i.uom}</td>
-                                    <td><strong>$${parseFloat(i.fifo_valuation).toFixed(2)}</strong></td>
-                                    <td>$${parseFloat(i.wac_valuation).toFixed(2)}</td>
-                                    <td>$${parseFloat(i.retail_valuation).toFixed(2)}</td>
-                                    <td><span class="badge-tag success">+$${parseFloat(i.potential_gross_profit).toFixed(2)}</span></td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                `;
-            }
-        } else if (tab === 'forecast') {
-            const res = await fetch(`api/reports.php?action=forecasting&branch_id=${this.currentBranchId}`);
-            const json = await res.json();
-            if (json.success) {
-                content.innerHTML = `
-                    <div style="margin-bottom:12px;font-size:13px;color:var(--text-muted);">
-                        <strong>Demand Forecasting & Stockout Predictor:</strong> Calculates 30-day velocity, daily burn rate, and Days of Inventory (DOI) remaining.
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr><th>Product</th><th>Daily Burn Rate</th><th>Current Stock</th><th>Days of Inventory (DOI)</th><th>Projected Runout Date</th><th>Risk Status</th></tr>
-                        </thead>
-                        <tbody>
-                            ${json.data.map(i => `
-                                <tr>
-                                    <td><strong>${i.name}</strong><br><small class="text-muted">${i.sku}</small></td>
-                                    <td>${i.daily_burn_rate} units/day</td>
-                                    <td>${i.current_stock}</td>
-                                    <td><strong>${i.days_of_inventory} days</strong></td>
-                                    <td>${i.projected_runout_date}</td>
-                                    <td><span class="badge-tag ${i.stockout_risk.includes('CRITICAL') ? 'critical' : (i.stockout_risk.includes('WARNING') ? 'warning' : 'success')}">${i.stockout_risk}</span></td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                `;
-            }
+            TC_Reports.init();
         }
     },
 
-    // 12. Audit Trail View
+    // Legacy tab switcher kept for backward compat (no-op, TC_Reports handles it now)
+    async switchReportTab(tab) {},
+
+
     async loadAuditView() {
         try {
             const res = await fetch(`api/audit.php?branch_id=${this.currentBranchId}&limit=50`);

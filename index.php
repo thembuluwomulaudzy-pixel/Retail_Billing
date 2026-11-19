@@ -88,7 +88,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
             <li class="nav-header" data-role-min="manager">Intelligence & Admin</li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="reports">
-                    <span>📈 Analytics & ABC</span>
+                    <span>📊 Reports & Exports</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="manager">
@@ -471,19 +471,94 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
 
             <!-- 9. VIEW: REPORTS & ANALYTICS -->
             <section id="view-reports" class="view-panel" style="display:none;">
-                <div style="display:flex;gap:10px;margin-bottom:18px;">
-                    <button class="btn btn-secondary report-tab-btn active" data-tab="abc" onclick="TC_App.switchReportTab('abc')">
-                        📊 ABC Pareto Analysis
-                    </button>
-                    <button class="btn btn-secondary report-tab-btn" data-tab="valuation" onclick="TC_App.switchReportTab('valuation')">
-                        💰 Stock Valuation (FIFO vs WAC)
-                    </button>
-                    <button class="btn btn-secondary report-tab-btn" data-tab="forecast" onclick="TC_App.switchReportTab('forecast')">
-                        📈 Demand Forecasting & DOI
-                    </button>
-                </div>
-                <div class="card">
-                    <div class="card-body" id="report-content-container"></div>
+                <div class="card" style="margin-bottom: 20px;">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center;">
+                        <div style="display:flex; align-items:center; gap: 10px;">
+                            <span class="card-title" style="font-size: 18px;">📊 Reports & Analytical Intelligence</span>
+                            <span class="badge-tag success" style="font-size: 11px;">PDF & CSV Export Engine</span>
+                        </div>
+                        <div class="toolbar-right" style="display:flex; gap: 10px; flex-wrap: wrap;">
+                            <button class="btn btn-secondary" onclick="TC_Reports.exportCSV()" title="Download current report as CSV">
+                                📥 Export as CSV
+                            </button>
+                            <button class="btn btn-primary" onclick="TC_Reports.exportPDF()" title="Print or save as executive PDF">
+                                📄 Export as PDF
+                            </button>
+                            <button class="btn btn-secondary btn-icon" onclick="TC_Reports.loadCurrentReport()" title="Refresh Data">
+                                🔄
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body" style="background: var(--bg-main); border-bottom: 1px solid var(--border); padding: 18px 24px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: flex-end;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--primary-darker);">Select Report Type</label>
+                                <select id="report-type-select" class="form-control" onchange="TC_Reports.onReportTypeChange(this.value)">
+                                    <optgroup label="Inventory Valuation & Control">
+                                        <option value="valuation" selected>💰 Stock Valuation (FIFO vs WAC)</option>
+                                        <option value="abc">📊 ABC Pareto Analysis (Revenue Class)</option>
+                                        <option value="stock_matrix">📦 Live Stock Matrix (Shelf vs Backroom)</option>
+                                        <option value="stocktake_variance">🔍 Stocktake Audits & Variance Report</option>
+                                    </optgroup>
+                                    <optgroup label="Perishables & Spoilage">
+                                        <option value="perishables">🍎 Perishables & Expiry Risk Tracker</option>
+                                        <option value="wastage">🗑️ Spoilage & Wastage Loss Summary</option>
+                                    </optgroup>
+                                    <optgroup label="Demand & Velocity">
+                                        <option value="forecast">📈 Demand Forecast & DOI Runout Risk</option>
+                                        <option value="movers">🚀 Fast & Slow Moving SKUs (Velocity)</option>
+                                        <option value="margins">🏷️ Gross Margins & Profitability</option>
+                                    </optgroup>
+                                    <optgroup label="Sales & Financials">
+                                        <option value="sales_reconciliation">🧾 Daily Sales & Cashier Tender Reconciliation</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--primary-darker);">Branch Scope</label>
+                                <select id="report-branch-select" class="form-control" onchange="TC_Reports.loadCurrentReport()">
+                                    <option value="current">Current Active Branch</option>
+                                    <option value="all">All Branches (Consolidated)</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--primary-darker);">Timeframe / Period</label>
+                                <select id="report-period-select" class="form-control" onchange="TC_Reports.loadCurrentReport()">
+                                    <option value="30" selected>Last 30 Days (Standard)</option>
+                                    <option value="7">Last 7 Days (Weekly)</option>
+                                    <option value="1">Today (Daily Close)</option>
+                                    <option value="90">Last 90 Days (Quarterly)</option>
+                                    <option value="365">This Year (Annual)</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--primary-darker);">Search / Filter Rows</label>
+                                <input type="text" id="report-search-input" class="form-control" placeholder="Search by product, SKU, batch..." oninput="TC_Reports.filterTable(this.value)">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic KPI Strip -->
+                    <div id="report-kpi-strip" style="display: flex; gap: 14px; padding: 14px 24px; background: #ffffff; border-bottom: 1px solid var(--border); overflow-x: auto;"></div>
+
+                    <!-- Report Preview Table -->
+                    <div class="card-body" style="padding: 0;">
+                        <div class="table-responsive" style="max-height: 560px; overflow-y: auto;">
+                            <table class="data-table" id="report-preview-table">
+                                <thead id="report-table-head"></thead>
+                                <tbody id="report-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Report Table Summary Footer -->
+                    <div class="card-footer" id="report-table-footer" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 24px; background: var(--bg-main); font-size: 13px; color: var(--text-muted);">
+                        <div id="report-row-count">0 records loaded</div>
+                        <div style="font-size:12px; color:var(--text-light);">TC Limited Enterprise Inventory Reporting</div>
+                    </div>
                 </div>
             </section>
 
@@ -556,6 +631,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
 
     <!-- Printable Thermal Receipt (Hidden on screen, visible during window.print()) -->
     <div id="printable-receipt" class="print-only"></div>
+    <!-- Printable Executive Report (Hidden on screen, visible during window.print() report mode) -->
+    <div id="printable-report" class="print-only"></div>
 
     <!-- ===================================================================
          MODALS
@@ -900,6 +977,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/scanner.js"></script>
     <script src="assets/js/charts.js"></script>
     <script src="assets/js/pos.js"></script>
+    <script src="assets/js/reports.js"></script>
     <script src="assets/js/app.js"></script>
 </body>
 </html>
