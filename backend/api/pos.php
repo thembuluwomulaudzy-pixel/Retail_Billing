@@ -19,7 +19,15 @@ if ($action === 'checkout' || ($method === 'POST' && empty($action))) {
     $data = json_decode(file_get_contents('php://input'), true) ?: $_POST;
 
     $branchId = (int)($data['branch_id'] ?? $_SESSION['branch_id'] ?? 1);
-    $cashierId = Auth::user()['id'] ?? 4;
+    $currentUser = Auth::user();
+    $cashierId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
+    if ($cashierId !== null) {
+        $uCheck = $pdo->prepare("SELECT id FROM users WHERE id = ?");
+        $uCheck->execute([$cashierId]);
+        if (!$uCheck->fetchColumn()) {
+            $cashierId = null;
+        }
+    }
     $items = $data['items'] ?? [];
     $paymentMethod = $data['payment_method'] ?? 'CASH';
     $amountTendered = (float)($data['amount_tendered'] ?? 0);
@@ -53,7 +61,9 @@ if ($action === 'checkout' || ($method === 'POST' && empty($action))) {
             $pStmt->execute([$productId]);
             $product = $pStmt->fetch();
             if (!$product) {
-                $pdo->rollBack();
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
                 Auth::jsonError("Product #{$productId} not found or inactive.");
             }
 
@@ -96,7 +106,9 @@ if ($action === 'checkout' || ($method === 'POST' && empty($action))) {
 
             $totalAvailable = array_sum(array_column($availableBatches, 'quantity'));
             if ($totalAvailable < $requestedQty) {
-                $pdo->rollBack();
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
                 Auth::jsonError("Insufficient stock for '{$product['name']}'. In Stock: {$totalAvailable}, Required: {$requestedQty}");
             }
 
@@ -204,8 +216,12 @@ if ($action === 'checkout' || ($method === 'POST' && empty($action))) {
             'payment_method' => $paymentMethod,
             'lines' => $processedLines
         ], "Sale {$receiptNumber} completed successfully!");
-    } catch (Exception $e) {
-        $pdo->rollBack();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try {
+                $pdo->rollBack();
+            } catch (Throwable $ignored) {}
+        }
         Auth::jsonError('Sale transaction failed: ' . $e->getMessage());
     }
 }
@@ -282,8 +298,10 @@ if ($action === 'void') {
         ]);
 
         Auth::jsonSuccess(null, "Sale {$sale['receipt_number']} voided and stock restored.");
-    } catch (Exception $e) {
-        $pdo->rollBack();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try { $pdo->rollBack(); } catch (Throwable $ignored) {}
+        }
         Auth::jsonError('Void failed: ' . $e->getMessage());
     }
 }
@@ -365,8 +383,10 @@ if ($action === 'return') {
             'return_id' => $returnId,
             'refund_amount' => $refundAmount
         ], "Return processed! Refund amount: \${$refundAmount}");
-    } catch (Exception $e) {
-        $pdo->rollBack();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try { $pdo->rollBack(); } catch (Throwable $ignored) {}
+        }
         Auth::jsonError('Return processing failed: ' . $e->getMessage());
     }
 }

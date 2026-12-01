@@ -57,7 +57,8 @@ class Database {
             $options = [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
+                // Emulated prepares avoid DEALLOCATE inside transactions failing on PgBouncer/pooled cloud Postgres (SQLSTATE 25P02)
+                PDO::ATTR_EMULATE_PREPARES   => true,
             ];
 
             try {

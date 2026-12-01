@@ -259,18 +259,20 @@ const TC_POS = {
     },
 
     calculateChange() {
-        const payable = this.grandTotal || 0;
-        const tendered = parseFloat(document.getElementById('checkout-tendered').value || 0);
+        const payable = Math.round((this.grandTotal || 0) * 100) / 100;
+        const tendered = Math.round(parseFloat(document.getElementById('checkout-tendered').value || 0) * 100) / 100;
         const change = Math.max(0, tendered - payable);
         document.getElementById('checkout-change').innerText = '$' + change.toFixed(2);
     },
 
     async processPayment() {
+        if (this.isProcessing) return;
         const paymentMethod = document.getElementById('checkout-payment-method').value;
-        const tendered = parseFloat(document.getElementById('checkout-tendered').value || 0);
+        const payable = Math.round((this.grandTotal || 0) * 100) / 100;
+        const tendered = Math.round(parseFloat(document.getElementById('checkout-tendered').value || 0) * 100) / 100;
         const branchId = window.TC_App ? window.TC_App.currentBranchId : 1;
 
-        if (paymentMethod === 'CASH' && tendered < this.grandTotal) {
+        if (paymentMethod === 'CASH' && tendered < payable) {
             window.TC_App.toast('Tendered cash is less than payable amount!', 'warning');
             return;
         }
@@ -285,6 +287,7 @@ const TC_POS = {
             }))
         };
 
+        this.isProcessing = true;
         try {
             const res = await fetch('api/pos.php?action=checkout', {
                 method: 'POST',
@@ -304,6 +307,8 @@ const TC_POS = {
             }
         } catch (e) {
             window.TC_App.toast('Payment error: ' + e.message, 'danger');
+        } finally {
+            this.isProcessing = false;
         }
     },
 

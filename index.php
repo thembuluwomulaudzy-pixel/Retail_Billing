@@ -85,6 +85,13 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 </a>
             </li>
 
+            <li class="nav-header">Reports & Financials</li>
+            <li class="nav-item">
+                <a class="nav-link" data-view="sp-reports">
+                    <span>&#x1F9FE; Sales & Purchases</span>
+                    <span style="background:#16a34a;color:#fff;font-size:9px;padding:2px 7px;border-radius:9px;margin-left:4px;font-weight:700;">NEW</span>
+                </a>
+            </li>
             <li class="nav-header" data-role-min="manager">Intelligence & Admin</li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="reports">
@@ -464,6 +471,183 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                                 </thead>
                                 <tbody></tbody>
                             </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SP-REPORTS: SALES & PURCHASES REPORT -->
+            <section id="view-sp-reports" class="view-panel" style="display:none;">
+                <div class="sp-report-header">
+                    <div>
+                        <h2>🧾 Sales &amp; Purchases Report Center</h2>
+                        <p>Generate, filter, and export Sales and Purchase reports as PDF or CSV.</p>
+                    </div>
+                    <div class="sp-export-actions">
+                        <button class="btn btn-secondary" onclick="SPReports.exportCSV()" title="Download active report as CSV">📥 Export CSV</button>
+                        <button class="btn btn-primary" onclick="SPReports.exportPDF()" title="Print or save active report as PDF">📄 Export PDF</button>
+                        <button class="btn btn-secondary" onclick="SPReports.refresh()" title="Refresh report data">🔄 Refresh</button>
+                    </div>
+                </div>
+
+                <!-- Tab Switcher -->
+                <div class="sp-tab-bar">
+                    <button id="sp-tab-sales" class="sp-tab sp-tab-active" onclick="SPReports.switchTab('sales')">
+                        💳 Sales Report
+                    </button>
+                    <button id="sp-tab-purchases" class="sp-tab" onclick="SPReports.switchTab('purchases')">
+                        📦 Purchases Report
+                    </button>
+                </div>
+
+                <!-- Filters Bar -->
+                <div class="card" style="margin-bottom:16px;">
+                    <div class="card-body" style="padding:16px 20px;">
+                        <div class="sp-filters-grid">
+                            <div class="form-group" style="margin:0;">
+                                <label>Date From</label>
+                                <input type="date" id="sp-date-from" class="form-control" onchange="SPReports.onCustomDateChange()">
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Date To</label>
+                                <input type="date" id="sp-date-to" class="form-control" onchange="SPReports.onCustomDateChange()">
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Branch Scope</label>
+                                <select id="sp-branch-select" class="form-control" onchange="SPReports.refresh()">
+                                    <option value="current">Current Active Branch</option>
+                                    <option value="all">All Branches (Consolidated)</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Quick Period</label>
+                                <select id="sp-quick-period" class="form-control" onchange="SPReports.applyQuickPeriod(this.value)">
+                                    <option value="">Custom Range</option>
+                                    <option value="today">Today</option>
+                                    <option value="yesterday">Yesterday</option>
+                                    <option value="week">Last 7 Days</option>
+                                    <option value="month" selected>Last 30 Days</option>
+                                    <option value="quarter">Last 90 Days</option>
+                                    <option value="year">This Year</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Search / Filter Rows</label>
+                                <input type="text" id="sp-search-input" class="form-control" placeholder="Search product, SKU, supplier, GRN..." oninput="SPReports.filterRows(this.value)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI Summary Strip -->
+                <div id="sp-kpi-strip"></div>
+
+                <!-- SALES PANEL -->
+                <div id="sp-panel-sales">
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-header">
+                            <span class="card-title">💳 Sales by Product</span>
+                            <span id="sp-sales-row-count" class="sp-count-label">Loading...</span>
+                        </div>
+                        <div class="card-body" style="padding:0;">
+                            <div class="table-responsive" style="max-height:420px;overflow-y:auto;">
+                                <table class="data-table sp-sticky-table" id="sp-table-sales-products">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th><th>Product / SKU</th><th>Category</th>
+                                            <th>Units Sold</th><th>Revenue</th><th>COGS</th>
+                                            <th>Gross Profit</th><th>Margin %</th><th>Payment Method</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sp-tbody-sales-products"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;" class="sp-two-col">
+                        <div class="card">
+                            <div class="card-header"><span class="card-title">📅 Daily Sales Breakdown</span></div>
+                            <div class="card-body" style="padding:0;">
+                                <div class="table-responsive" style="max-height:320px;overflow-y:auto;">
+                                    <table class="data-table sp-sticky-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Date</th><th>Receipts</th><th>Units Sold</th>
+                                                <th>Revenue</th><th>Gross Profit</th><th>Avg Ticket</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sp-tbody-sales-daily"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header"><span class="card-title">💰 Payment Method Split</span></div>
+                            <div class="card-body" style="padding:0;">
+                                <div class="table-responsive">
+                                    <table class="data-table">
+                                        <thead><tr><th>Method</th><th>Receipts</th><th>Total</th></tr></thead>
+                                        <tbody id="sp-tbody-payment-methods"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PURCHASES PANEL -->
+                <div id="sp-panel-purchases" style="display:none;">
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-header">
+                            <span class="card-title">📦 Goods Received Deliveries (GRN)</span>
+                            <span id="sp-purchases-row-count" class="sp-count-label">Loading...</span>
+                        </div>
+                        <div class="card-body" style="padding:0;">
+                            <div class="table-responsive" style="max-height:400px;overflow-y:auto;">
+                                <table class="data-table sp-sticky-table" id="sp-table-grns">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th><th>GRN #</th><th>PO Ref</th><th>Date</th><th>Supplier</th>
+                                            <th>Invoice #</th><th>Branch</th><th>Lines</th>
+                                            <th>Total Qty</th><th>Total Value</th><th>Status</th><th>Received By</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sp-tbody-grns"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-header"><span class="card-title">📋 Products Purchased</span></div>
+                        <div class="card-body" style="padding:0;">
+                            <div class="table-responsive" style="max-height:360px;overflow-y:auto;">
+                                <table class="data-table sp-sticky-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th><th>Product / SKU</th><th>Category</th><th>Supplier</th>
+                                            <th>Units Received</th><th>Min Cost</th><th>Max Cost</th><th>Avg Cost</th><th>Total Cost</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sp-tbody-products-received"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">🏭 Spend by Supplier</span></div>
+                        <div class="card-body" style="padding:0;">
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr><th>Supplier</th><th>GRN Count</th><th>Total Units Received</th><th>Total Spend</th></tr>
+                                    </thead>
+                                    <tbody id="sp-tbody-suppliers"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -976,8 +1160,9 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/firebase-sync.js"></script>
     <script src="assets/js/scanner.js"></script>
     <script src="assets/js/charts.js"></script>
-    <script src="assets/js/pos.js"></script>
-    <script src="assets/js/reports.js"></script>
-    <script src="assets/js/app.js"></script>
+    <script src="assets/js/pos.js?v=20261201"></script>
+    <script src="assets/js/reports.js?v=20261201"></script>
+    <script src="assets/js/sp-reports.js?v=20261201"></script>
+    <script src="assets/js/app.js?v=20261201"></script>
 </body>
 </html>

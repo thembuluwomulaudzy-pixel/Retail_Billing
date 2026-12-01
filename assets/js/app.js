@@ -154,6 +154,7 @@ const TC_App = {
             'grn': 'Goods Receiving Notes (GRN)',
             'stocktake': 'Stocktakes, Cycle Counts & Variance Audits',
             'transfers': 'Inter-Branch Stock Transfers',
+            'sp-reports': 'Sales & Purchases Report Center',
             'reports': 'Analytics, ABC Classification & Valuation',
             'audit': 'Stock Movement Audit Trail',
             'users': 'Staff Access & Role Management'
@@ -175,6 +176,7 @@ const TC_App = {
             case 'grn': this.loadGRNView(); break;
             case 'stocktake': this.loadStocktakeView(); break;
             case 'transfers': this.loadTransfersView(); break;
+            case 'sp-reports': this.loadSPReportsView(); break;
             case 'reports': this.loadReportsView(); break;
             case 'audit': this.loadAuditView(); break;
             case 'users': this.loadUsersView(); break;
@@ -818,6 +820,12 @@ const TC_App = {
     },
 
     // 11. Reports & Analytics View — delegates to TC_Reports engine
+    async loadSPReportsView() {
+        if (window.SPReports) {
+            SPReports.init();
+        }
+    },
+
     async loadReportsView() {
         if (window.TC_Reports) {
             // Sync branch to the reports module

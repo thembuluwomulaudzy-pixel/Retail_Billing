@@ -193,7 +193,7 @@ switch ($action) {
             FROM products p
             JOIN categories c ON p.category_id = c.id
             LEFT JOIN sale_items si ON p.id = si.product_id
-            LEFT JOIN sales s ON si.sale_id = s.id AND $branchClause AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * ?)
+            LEFT JOIN sales s ON si.sale_id = s.id AND $branchClause AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * CAST(? AS INTEGER))
             LEFT JOIN inventory i ON p.id = i.product_id AND $invBranchClause
             WHERE p.is_active = TRUE
             GROUP BY p.id, p.sku, p.name, c.name
@@ -366,7 +366,7 @@ switch ($action) {
             JOIN product_batches pb ON w.batch_id = pb.id
             LEFT JOIN users u ON w.logged_by = u.id
             JOIN branches b ON w.branch_id = b.id
-            WHERE $branchClause AND w.logged_at >= CURRENT_DATE - (INTERVAL '1 day' * ?)
+            WHERE $branchClause AND w.logged_at >= CURRENT_DATE - (INTERVAL '1 day' * CAST(? AS INTEGER))
             ORDER BY w.logged_at DESC
         ");
         $stmt->execute([$days]);
@@ -387,7 +387,7 @@ switch ($action) {
             JOIN users u ON s.cashier_id = u.id
             JOIN branches b ON s.branch_id = b.id
             LEFT JOIN sale_items si ON s.id = si.sale_id
-            WHERE $branchClause AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * ?)
+            WHERE $branchClause AND s.sale_time >= CURRENT_DATE - (INTERVAL '1 day' * CAST(? AS INTEGER))
             GROUP BY s.id, s.receipt_number, s.sale_time, s.payment_method, s.subtotal, s.discount_amount, s.tax_amount, s.total_amount, s.status, u.full_name, b.name
             ORDER BY s.sale_time DESC
         ");
@@ -414,6 +414,226 @@ switch ($action) {
             ORDER BY st.started_at DESC, sti.id ASC
         ");
         Auth::jsonSuccess($stmt->fetchAll());
+        break;
+
+    // 12. Sales Report — summary, daily breakdown, product breakdown, receipts & payment split
+    case 'sales_report':
+        $branchClause = $isAllBranches ? "1=1" : "s.branch_id = $branchId";
+        $dateFrom = $_GET['date_from'] ?? date('Y-m-d', strtotime("-{$days} days"));
+        $dateTo   = $_GET['date_to']   ?? date('Y-m-d');
+
+        // Summary row (compute header sums and item profit separately to avoid fan-out)
+        $sumHeaderStmt = $pdo->prepare("
+            SELECT
+                COUNT(s.id)                      AS total_transactions,
+                COALESCE(SUM(s.total_amount),0)  AS total_revenue,
+                COALESCE(SUM(s.discount_amount),0) AS total_discounts,
+                COALESCE(SUM(s.tax_amount),0)    AS total_tax,
+                COALESCE(SUM(s.subtotal),0)      AS total_subtotal
+            FROM sales s
+            WHERE $branchClause
+              AND DATE(s.sale_time) BETWEEN ? AND ?
+              AND s.status = 'COMPLETED'
+        ");
+        $sumHeaderStmt->execute([$dateFrom, $dateTo]);
+        $summaryHeader = $sumHeaderStmt->fetch();
+
+        $sumItemsStmt = $pdo->prepare("
+            SELECT
+                COALESCE(SUM(si.quantity),0) AS total_units_sold,
+                COALESCE(SUM(si.line_total - (si.quantity * si.unit_cost)),0) AS total_gross_profit
+            FROM sale_items si
+            JOIN sales s ON si.sale_id = s.id
+            WHERE $branchClause
+              AND DATE(s.sale_time) BETWEEN ? AND ?
+              AND s.status = 'COMPLETED'
+        ");
+        $sumItemsStmt->execute([$dateFrom, $dateTo]);
+        $summaryItems = $sumItemsStmt->fetch();
+        $summary = array_merge($summaryHeader, $summaryItems);
+
+        // Daily breakdown (aggregate sales & items separately so revenue isn't multiplied by item lines)
+        $dailyStmt = $pdo->prepare("
+            SELECT
+                d.sale_date,
+                d.transactions,
+                d.revenue,
+                COALESCE(i.units_sold, 0)   AS units_sold,
+                COALESCE(i.gross_profit, 0) AS gross_profit
+            FROM (
+                SELECT
+                    DATE(s.sale_time) AS sale_date,
+                    COUNT(s.id) AS transactions,
+                    COALESCE(SUM(s.total_amount),0) AS revenue
+                FROM sales s
+                WHERE $branchClause
+                  AND DATE(s.sale_time) BETWEEN ? AND ?
+                  AND s.status = 'COMPLETED'
+                GROUP BY DATE(s.sale_time)
+            ) d
+            LEFT JOIN (
+                SELECT
+                    DATE(s.sale_time) AS sale_date,
+                    COALESCE(SUM(si.quantity),0) AS units_sold,
+                    COALESCE(SUM(si.line_total - (si.quantity * si.unit_cost)),0) AS gross_profit
+                FROM sale_items si
+                JOIN sales s ON si.sale_id = s.id
+                WHERE $branchClause
+                  AND DATE(s.sale_time) BETWEEN ? AND ?
+                  AND s.status = 'COMPLETED'
+                GROUP BY DATE(s.sale_time)
+            ) i ON d.sale_date = i.sale_date
+            ORDER BY d.sale_date DESC
+        ");
+        $dailyStmt->execute([$dateFrom, $dateTo, $dateFrom, $dateTo]);
+        $daily = $dailyStmt->fetchAll();
+
+        // Per-product breakdown
+        $prodStmt = $pdo->prepare("
+            SELECT
+                p.sku, p.name AS product_name, c.name AS category_name,
+                COALESCE(SUM(si.quantity),0)                AS units_sold,
+                COALESCE(SUM(si.line_total),0)              AS revenue,
+                COALESCE(SUM(si.quantity * si.unit_cost),0) AS cost_of_goods,
+                COALESCE(SUM(si.line_total - (si.quantity * si.unit_cost)),0) AS gross_profit,
+                CASE WHEN SUM(si.line_total) > 0
+                     THEN ROUND((SUM(si.line_total - (si.quantity * si.unit_cost)) / SUM(si.line_total)) * 100, 2)
+                     ELSE 0 END AS margin_pct,
+                s.payment_method
+            FROM sale_items si
+            JOIN sales s      ON si.sale_id = s.id
+            JOIN products p   ON si.product_id = p.id
+            JOIN categories c ON p.category_id = c.id
+            WHERE $branchClause
+              AND DATE(s.sale_time) BETWEEN ? AND ?
+              AND s.status = 'COMPLETED'
+            GROUP BY p.sku, p.name, c.name, s.payment_method
+            ORDER BY revenue DESC
+        ");
+        $prodStmt->execute([$dateFrom, $dateTo]);
+        $products = $prodStmt->fetchAll();
+
+        // Payment method split
+        $payStmt = $pdo->prepare("
+            SELECT s.payment_method,
+                   COUNT(*)                        AS transactions,
+                   COALESCE(SUM(s.total_amount),0) AS total
+            FROM sales s
+            WHERE $branchClause
+              AND DATE(s.sale_time) BETWEEN ? AND ?
+              AND s.status = 'COMPLETED'
+            GROUP BY s.payment_method
+            ORDER BY total DESC
+        ");
+        $payStmt->execute([$dateFrom, $dateTo]);
+        $paymentMethods = $payStmt->fetchAll();
+
+        Auth::jsonSuccess([
+            'summary'         => $summary,
+            'daily'           => $daily,
+            'products'        => $products,
+            'payment_methods' => $paymentMethods,
+            'date_from'       => $dateFrom,
+            'date_to'         => $dateTo
+        ]);
+        break;
+
+    // 13. Purchases Report — Goods Received Notes (GRNs), Purchase Orders, Products & Suppliers
+    case 'purchases_report':
+        $branchClause = $isAllBranches ? "1=1" : "g.branch_id = $branchId";
+        $dateFrom = $_GET['date_from'] ?? date('Y-m-d', strtotime("-{$days} days"));
+        $dateTo   = $_GET['date_to']   ?? date('Y-m-d');
+
+        // Summary
+        $sumStmt = $pdo->prepare("
+            SELECT
+                COUNT(DISTINCT g.id)                                   AS total_grns,
+                COALESCE(SUM(gi.quantity_received),0)                  AS total_units_received,
+                COALESCE(SUM(gi.quantity_received * gi.unit_cost),0)   AS total_purchase_value
+            FROM goods_received_notes g
+            JOIN goods_received_items gi ON g.id = gi.grn_id
+            WHERE $branchClause
+              AND DATE(g.received_date) BETWEEN ? AND ?
+        ");
+        $sumStmt->execute([$dateFrom, $dateTo]);
+        $summary = $sumStmt->fetch();
+
+        // Per-GRN list
+        $grnStmt = $pdo->prepare("
+            SELECT
+                g.id AS grn_id, g.grn_number, g.received_date AS received_at,
+                g.invoice_number, g.notes,
+                COALESCE(po.status, 'RECEIVED') AS status,
+                COALESCE(po.po_number, 'Direct GRN') AS po_number,
+                s.name AS supplier_name, b.name AS branch_name,
+                COALESCE(u.full_name, 'System') AS received_by,
+                COUNT(gi.id)                                         AS line_items,
+                COALESCE(SUM(gi.quantity_received),0)                AS total_qty,
+                COALESCE(SUM(gi.quantity_received * gi.unit_cost),0) AS total_value
+            FROM goods_received_notes g
+            JOIN suppliers s         ON g.supplier_id = s.id
+            JOIN branches b          ON g.branch_id   = b.id
+            LEFT JOIN users u        ON g.received_by = u.id
+            LEFT JOIN purchase_orders po ON g.purchase_order_id = po.id
+            JOIN goods_received_items gi ON g.id = gi.grn_id
+            WHERE $branchClause
+              AND DATE(g.received_date) BETWEEN ? AND ?
+            GROUP BY g.id, g.grn_number, g.received_date, g.invoice_number, g.notes,
+                     po.status, po.po_number, s.name, b.name, u.full_name
+            ORDER BY g.received_date DESC
+        ");
+        $grnStmt->execute([$dateFrom, $dateTo]);
+        $grns = $grnStmt->fetchAll();
+
+        // Per-product received
+        $prodStmt = $pdo->prepare("
+            SELECT
+                p.sku, p.name AS product_name, c.name AS category_name,
+                s.name AS supplier_name,
+                COALESCE(SUM(gi.quantity_received),0)                AS total_received,
+                COALESCE(MIN(gi.unit_cost),0)                        AS min_unit_cost,
+                COALESCE(MAX(gi.unit_cost),0)                        AS max_unit_cost,
+                COALESCE(AVG(gi.unit_cost),0)                        AS avg_unit_cost,
+                COALESCE(SUM(gi.quantity_received * gi.unit_cost),0) AS total_cost
+            FROM goods_received_items gi
+            JOIN goods_received_notes g ON gi.grn_id     = g.id
+            JOIN products p             ON gi.product_id = p.id
+            JOIN categories c           ON p.category_id = c.id
+            JOIN suppliers s            ON g.supplier_id = s.id
+            WHERE $branchClause
+              AND DATE(g.received_date) BETWEEN ? AND ?
+            GROUP BY p.sku, p.name, c.name, s.name
+            ORDER BY total_cost DESC
+        ");
+        $prodStmt->execute([$dateFrom, $dateTo]);
+        $products = $prodStmt->fetchAll();
+
+        // Per-supplier summary
+        $suppStmt = $pdo->prepare("
+            SELECT
+                s.name AS supplier_name,
+                COUNT(DISTINCT g.id)                                 AS grn_count,
+                COALESCE(SUM(gi.quantity_received),0)                AS total_units,
+                COALESCE(SUM(gi.quantity_received * gi.unit_cost),0) AS total_spend
+            FROM goods_received_notes g
+            JOIN suppliers s             ON g.supplier_id = s.id
+            JOIN goods_received_items gi ON g.id = gi.grn_id
+            WHERE $branchClause
+              AND DATE(g.received_date) BETWEEN ? AND ?
+            GROUP BY s.name
+            ORDER BY total_spend DESC
+        ");
+        $suppStmt->execute([$dateFrom, $dateTo]);
+        $suppliers = $suppStmt->fetchAll();
+
+        Auth::jsonSuccess([
+            'summary'   => $summary,
+            'grns'      => $grns,
+            'products'  => $products,
+            'suppliers' => $suppliers,
+            'date_from' => $dateFrom,
+            'date_to'   => $dateTo
+        ]);
         break;
 
     default:

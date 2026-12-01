@@ -349,7 +349,7 @@ function runGrocerySeeder(PDO $pdo): void {
         $stmtSale = $pdo->prepare("
             INSERT INTO sales 
             (receipt_number, branch_id, cashier_id, sale_time, subtotal, discount_amount, tax_amount, total_amount, payment_method, amount_tendered, change_due, status)
-            VALUES (?, 1, 4, CURRENT_TIMESTAMP - (INTERVAL '1 hour' * ?), 14.50, 0.50, 1.20, 15.20, 'CASH', 20.00, 4.80, 'COMPLETED')
+            VALUES (?, 1, 4, CURRENT_TIMESTAMP - (INTERVAL '1 hour' * CAST(? AS INTEGER)), 14.50, 0.50, 1.20, 15.20, 'CASH', 20.00, 4.80, 'COMPLETED')
             RETURNING id
         ");
         $stmtSale->execute([$recNo, $s]);
