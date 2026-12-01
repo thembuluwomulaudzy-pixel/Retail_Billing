@@ -122,6 +122,9 @@ const TC_App = {
     navigateTo(viewName) {
         this.currentView = viewName;
 
+        // Close mobile drawer when navigating
+        this.closeMobileMenu();
+
         // Update nav active classes
         document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
         const activeLink = document.querySelector(`.nav-link[data-view="${viewName}"]`);
@@ -1047,6 +1050,23 @@ const TC_App = {
             el.style.opacity = '0';
             setTimeout(() => el.remove(), 300);
         }, 4000);
+    },
+
+    toggleMobileMenu() {
+        const sidebar = document.getElementById('sidebar') || document.querySelector('.sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        if (!sidebar) return;
+        const isOpen = sidebar.classList.toggle('open');
+        if (backdrop) backdrop.classList.toggle('active', isOpen);
+        document.body.classList.toggle('menu-open', isOpen);
+    },
+
+    closeMobileMenu() {
+        const sidebar = document.getElementById('sidebar') || document.querySelector('.sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        if (sidebar) sidebar.classList.remove('open');
+        if (backdrop) backdrop.classList.remove('active');
+        document.body.classList.remove('menu-open');
     },
 
     async logout() {

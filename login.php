@@ -15,7 +15,7 @@ if (Auth::check()) {
     <style>
         .login-page {
             min-height: 100vh;
-            width: 100vw;
+            width: 100%;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -31,6 +31,17 @@ if (Auth::check()) {
             box-shadow: 0 20px 35px -5px rgba(20, 83, 45, 0.35);
             border: 1px solid rgba(255, 255, 255, 0.4);
             position: relative;
+        }
+        @media (max-width: 480px) {
+            .login-page {
+                padding: 14px;
+            }
+            .login-card {
+                padding: 26px 18px;
+            }
+            .login-presets-grid {
+                grid-template-columns: 1fr !important;
+            }
         }
         .login-card::before {
             content: '';
@@ -107,7 +118,7 @@ if (Auth::check()) {
             <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--primary-dark);margin-bottom:10px;letter-spacing:0.5px;">
                 Demo Role Presets (1-Click Fill)
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="login-presets-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <button type="button" class="role-preset-btn" onclick="fillRole('admin')">
                     👑 <strong>Admin</strong><br><small style="color:var(--text-muted);">All modules & config</small>
                 </button>

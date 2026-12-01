@@ -224,23 +224,30 @@ runTest('Admin User Lifecycle (Add & Delete Staff)', function() {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TC Limited - Automated System Test Suite</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
-        body { padding: 40px; background: #f8faf9; color: #132a1c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        .test-box { max-width: 900px; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 28px; box-shadow: 0 4px 15px rgba(20, 83, 45, 0.08); border: 1px solid #e2ece5; }
-        .test-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #edf4f0; }
+        body { padding: 40px; background: #f8faf9; color: #132a1c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; }
+        .test-box { max-width: 900px; width: 100%; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 28px; box-shadow: 0 4px 15px rgba(20, 83, 45, 0.08); border: 1px solid #e2ece5; }
+        .test-header { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px;border-bottom:2px solid #bbf7d0;padding-bottom:16px; }
+        .test-item { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #edf4f0; }
         .test-item:last-child { border-bottom: none; }
         .test-title { font-weight: 800; font-size: 14px; color: #14532d; }
-        .test-msg { font-size: 12px; color: #52705d; margin-top: 3px; }
-        .test-badge { padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: 800; }
+        .test-msg { font-size: 12px; color: #52705d; margin-top: 3px; word-break: break-word; }
+        .test-badge { padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
         .badge-pass { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
         .badge-fail { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        @media (max-width: 640px) {
+            body { padding: 14px; }
+            .test-box { padding: 16px; }
+            .test-item { padding: 12px 10px; }
+        }
     </style>
 </head>
 <body>
     <div class="test-box">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;border-bottom:2px solid #bbf7d0;padding-bottom:16px;">
+        <div class="test-header">
             <div>
                 <h1 style="font-size:22px;font-weight:900;color:#14532d;letter-spacing:-0.5px;">TC LIMITED GROCERY SYSTEM</h1>
                 <div style="font-size:13px;color:#16a34a;font-weight:700;">Automated Verification & Integration Test Suite</div>

@@ -16,8 +16,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TC Limited - Grocery Store Inventory Management System</title>
     <!-- Modern Enterprise Styles -->
-    <link rel="stylesheet" href="assets/css/style.css">
-    <link rel="stylesheet" href="assets/css/print.css" media="print">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261201">
+    <link rel="stylesheet" href="assets/css/print.css?v=20261201" media="print">
     <!-- Chart.js CDN with safe fallback -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Firebase SDK (Compat) -->
@@ -29,14 +29,18 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
 </head>
 <body>
 
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="TC_App.closeMobileMenu()"></div>
+
     <!-- Sidebar Navigation -->
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
         <div class="brand">
             <div class="brand-icon">🛒</div>
             <div class="brand-text">
                 <h1>TC LIMITED</h1>
                 <span>Grocery Inventory</span>
             </div>
+            <button type="button" class="sidebar-close-btn" onclick="TC_App.closeMobileMenu()" aria-label="Close Menu">✕</button>
         </div>
 
         <ul class="nav-menu">
@@ -127,6 +131,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
         <!-- Topbar -->
         <header class="topbar">
             <div class="topbar-left">
+                <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" onclick="TC_App.toggleMobileMenu()" aria-label="Toggle Menu">☰</button>
                 <h2 class="page-title" id="page-title-text">Executive Grocery Dashboard</h2>
                 <div class="branch-selector">
                     <span>📍 Branch:</span>
@@ -201,7 +206,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 </div>
 
                 <!-- Dashboard Charts & Action Panels -->
-                <div style="display:grid;grid-template-columns:2fr 1fr;gap:24px;">
+                <div class="dashboard-grid">
                     <div class="card">
                         <div class="card-header">
                             <span class="card-title">📦 Inventory Valuation by Category</span>
