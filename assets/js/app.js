@@ -241,6 +241,7 @@ const TC_App = {
                         <td>
                             <button class="btn btn-secondary btn-sm" onclick="TC_App.openBatchesModal(${p.product_id}, '${p.name.replace(/'/g, "\\'")}')">Batches</button>
                             <button class="btn btn-primary btn-sm" onclick="TC_App.openReplenishModal(${p.product_id}, '${p.name.replace(/'/g, "\\'")}')">Replenish Shelf</button>
+                            ${this.hasMinRole('manager') ? `<button class="btn btn-accent btn-sm" onclick="TC_App.openAddStockModal(${p.product_id})">+ Add Stock</button>` : ''}
                         </td>
                     </tr>
                 `).join('');
@@ -308,6 +309,172 @@ const TC_App = {
             }
         } catch (e) {
             this.toast('Failed to load batch list: ' + e.message, 'danger');
+        }
+    },
+
+    // 4b. Manager Add New Stock Modal (Existing Product or New Product + Stock)
+    async openAddStockModal(preselectProductId = null) {
+        if (!this.hasMinRole('manager')) {
+            this.toast('Only Managers and Admins can add new stock.', 'warning');
+            return;
+        }
+        const modal = document.getElementById('modal-add-stock');
+        if (!modal) return;
+
+        document.getElementById('add-stock-error').style.display = 'none';
+        document.getElementById('new-prod-error').style.display = 'none';
+        this.switchAddStockTab('existing');
+        modal.classList.add('active');
+
+        // Populate branch dropdowns
+        const branchOptions = (this.branches || []).map(b =>
+            `<option value="${b.id}" ${parseInt(b.id) === parseInt(this.currentBranchId) ? 'selected' : ''}>${b.name}</option>`
+        ).join('');
+        const bSel1 = document.getElementById('add-stock-branch');
+        const bSel2 = document.getElementById('new-prod-branch');
+        if (bSel1 && branchOptions) bSel1.innerHTML = branchOptions;
+        if (bSel2 && branchOptions) bSel2.innerHTML = branchOptions;
+
+        // Default expiry date (+30 days)
+        const defExp = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        document.getElementById('add-stock-expiry').value = defExp;
+        document.getElementById('new-prod-expiry').value = defExp;
+
+        try {
+            const [prodRes, catRes] = await Promise.all([
+                fetch(`api/products.php?branch_id=${this.currentBranchId}`),
+                fetch('api/products.php?action=categories')
+            ]);
+            const prodJson = await prodRes.json();
+            const catJson = await catRes.json();
+
+            if (prodJson.success) {
+                this._addStockProducts = prodJson.data || [];
+                const pSel = document.getElementById('add-stock-product');
+                if (pSel) {
+                    pSel.innerHTML = this._addStockProducts.map(p =>
+                        `<option value="${p.id}" data-cost="${p.cost_price}">${p.name} (${p.sku}) - Cur: ${p.total_stock} ${p.uom}</option>`
+                    ).join('');
+                    if (preselectProductId) {
+                        pSel.value = String(preselectProductId);
+                    }
+                    this.onAddStockProductChange();
+                }
+            }
+
+            if (catJson.success) {
+                const cSel = document.getElementById('new-prod-category');
+                if (cSel) {
+                    cSel.innerHTML = (catJson.data || []).map(c =>
+                        `<option value="${c.id}">${c.name}</option>`
+                    ).join('');
+                }
+            }
+        } catch (e) {
+            this.toast('Failed to load products/categories: ' + e.message, 'danger');
+        }
+    },
+
+    closeAddStockModal() {
+        const modal = document.getElementById('modal-add-stock');
+        if (modal) modal.classList.remove('active');
+    },
+
+    switchAddStockTab(tab) {
+        const isExisting = tab !== 'new';
+        document.getElementById('tab-add-existing-stock')?.classList.toggle('sp-tab-active', isExisting);
+        document.getElementById('tab-add-new-product')?.classList.toggle('sp-tab-active', !isExisting);
+        const f1 = document.getElementById('form-add-existing-stock');
+        const f2 = document.getElementById('form-add-new-product');
+        if (f1) f1.style.display = isExisting ? 'block' : 'none';
+        if (f2) f2.style.display = isExisting ? 'none' : 'block';
+    },
+
+    onAddStockProductChange() {
+        const pSel = document.getElementById('add-stock-product');
+        const costInput = document.getElementById('add-stock-cost');
+        if (!pSel || !costInput) return;
+        const opt = pSel.selectedOptions[0];
+        if (opt && opt.dataset.cost) {
+            costInput.value = parseFloat(opt.dataset.cost).toFixed(2);
+        }
+    },
+
+    async submitAddExistingStock() {
+        const errEl = document.getElementById('add-stock-error');
+        errEl.style.display = 'none';
+
+        const payload = {
+            product_id: parseInt(document.getElementById('add-stock-product').value || 0),
+            branch_id: parseInt(document.getElementById('add-stock-branch').value || this.currentBranchId),
+            location_type: document.getElementById('add-stock-location').value,
+            quantity: parseFloat(document.getElementById('add-stock-qty').value || 0),
+            unit_cost: document.getElementById('add-stock-cost').value,
+            batch_number: document.getElementById('add-stock-batch').value.trim(),
+            expiry_date: document.getElementById('add-stock-expiry').value,
+            notes: document.getElementById('add-stock-notes').value.trim() || 'Manager manual stock addition'
+        };
+
+        try {
+            const res = await fetch('api/stock.php?action=add_stock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const json = await res.json();
+            if (json.success) {
+                this.toast(json.message, 'success');
+                this.closeAddStockModal();
+                this.loadStockView();
+            } else {
+                errEl.innerText = json.error || 'Failed to add stock.';
+                errEl.style.display = 'block';
+            }
+        } catch (e) {
+            errEl.innerText = 'Network error: ' + e.message;
+            errEl.style.display = 'block';
+        }
+    },
+
+    async submitAddNewProductStock() {
+        const errEl = document.getElementById('new-prod-error');
+        errEl.style.display = 'none';
+
+        const payload = {
+            name: document.getElementById('new-prod-name').value.trim(),
+            category_id: parseInt(document.getElementById('new-prod-category').value || 0),
+            sku: document.getElementById('new-prod-sku').value.trim(),
+            barcode: document.getElementById('new-prod-barcode').value.trim(),
+            uom: document.getElementById('new-prod-uom').value,
+            cost_price: parseFloat(document.getElementById('new-prod-cost').value || 0),
+            selling_price: parseFloat(document.getElementById('new-prod-price').value || 0),
+            reorder_point: parseInt(document.getElementById('new-prod-reorder').value || 10),
+            quantity: parseFloat(document.getElementById('new-prod-qty').value || 0),
+            location_type: document.getElementById('new-prod-location').value,
+            branch_id: parseInt(document.getElementById('new-prod-branch').value || this.currentBranchId),
+            batch_number: document.getElementById('new-prod-batch').value.trim(),
+            expiry_date: document.getElementById('new-prod-expiry').value,
+            is_perishable: document.getElementById('new-prod-perishable').checked
+        };
+
+        try {
+            const res = await fetch('api/stock.php?action=add_new_product_stock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const json = await res.json();
+            if (json.success) {
+                this.toast(json.message, 'success');
+                this.closeAddStockModal();
+                this.loadStockView();
+            } else {
+                errEl.innerText = json.error || 'Failed to create product & stock.';
+                errEl.style.display = 'block';
+            }
+        } catch (e) {
+            errEl.innerText = 'Network error: ' + e.message;
+            errEl.style.display = 'block';
         }
     },
 

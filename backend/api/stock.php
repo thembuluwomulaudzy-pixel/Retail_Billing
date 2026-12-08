@@ -139,8 +139,219 @@ if ($action === 'replenish') {
 
         Auth::jsonSuccess(null, "Successfully replenished {$qty} units to the sales shelf!");
     } catch (Exception $e) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) $pdo->rollBack();
         Auth::jsonError('Replenishment failed: ' . $e->getMessage());
+    }
+}
+
+// 3b. Add Stock to Existing Product (Managers & Admins)
+if ($action === 'add_stock') {
+    Auth::requireRole(Auth::ROLE_ADMIN, Auth::ROLE_MANAGER);
+    $data = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+
+    $branchId = (int)($data['branch_id'] ?? $_SESSION['branch_id'] ?? 1);
+    $productId = (int)($data['product_id'] ?? 0);
+    $locationType = strtoupper(trim($data['location_type'] ?? 'SHELF'));
+    if (!in_array($locationType, ['SHELF', 'BACKROOM'], true)) {
+        $locationType = 'SHELF';
+    }
+    $qty = (float)($data['quantity'] ?? 0);
+    $batchNumber = trim($data['batch_number'] ?? '');
+    $expiryDate = trim($data['expiry_date'] ?? '');
+    $notes = trim($data['notes'] ?? 'Manager manual stock addition');
+    $currentUser = Auth::user();
+    $userId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
+
+    if (!$productId || $qty <= 0) {
+        Auth::jsonError('Please select a product and enter a positive quantity.');
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pStmt = $pdo->prepare("SELECT id, name, cost_price, shelf_life_days FROM products WHERE id = ? AND is_active = TRUE");
+        $pStmt->execute([$productId]);
+        $product = $pStmt->fetch();
+        if (!$product) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            Auth::jsonError('Selected product was not found.');
+        }
+
+        $unitCost = isset($data['unit_cost']) && $data['unit_cost'] !== ''
+            ? (float)$data['unit_cost']
+            : (float)$product['cost_price'];
+        if (!$batchNumber) {
+            $batchNumber = 'LOT-' . date('Ymd') . '-P' . $productId . '-' . strtoupper(substr(uniqid(), -3));
+        }
+        if (!$expiryDate) {
+            $days = max(1, (int)($product['shelf_life_days'] ?: 30));
+            $expiryDate = date('Y-m-d', strtotime("+{$days} days"));
+        }
+
+        // Create or update batch
+        $stmtBatch = $pdo->prepare("
+            INSERT INTO product_batches (product_id, batch_number, manufacture_date, expiry_date, unit_cost, status)
+            VALUES (?, ?, CURRENT_DATE, ?, ?, 'ACTIVE')
+            ON CONFLICT (product_id, batch_number)
+            DO UPDATE SET expiry_date = EXCLUDED.expiry_date, unit_cost = EXCLUDED.unit_cost
+            RETURNING id
+        ");
+        $stmtBatch->execute([$productId, $batchNumber, $expiryDate, $unitCost]);
+        $batchId = (int)$stmtBatch->fetchColumn();
+
+        // Check existing inventory qty for audit log
+        $chkInv = $pdo->prepare("
+            SELECT quantity FROM inventory
+            WHERE branch_id = ? AND location_type = ? AND product_id = ? AND batch_id = ?
+            FOR UPDATE
+        ");
+        $chkInv->execute([$branchId, $locationType, $productId, $batchId]);
+        $qtyBefore = (float)($chkInv->fetchColumn() ?: 0);
+
+        // Upsert inventory
+        $stmtInv = $pdo->prepare("
+            INSERT INTO inventory (branch_id, location_type, product_id, batch_id, quantity, updated_at)
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT (branch_id, location_type, product_id, batch_id)
+            DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = CURRENT_TIMESTAMP
+        ");
+        $stmtInv->execute([$branchId, $locationType, $productId, $batchId, $qty]);
+
+        Database::logStockMovement(
+            $pdo, $branchId, $productId, $batchId, $locationType, 'STOCK_ADD',
+            $batchNumber, $qtyBefore, $qty, $qtyBefore + $qty, $unitCost, $userId,
+            $notes
+        );
+
+        $pdo->commit();
+
+        FirebaseService::broadcast('STOCK_UPDATE', [
+            'action' => 'STOCK_ADD',
+            'product_id' => $productId,
+            'batch_id' => $batchId,
+            'branch_id' => $branchId,
+            'quantity' => $qty
+        ]);
+
+        Auth::jsonSuccess([
+            'product_id' => $productId,
+            'batch_id' => $batchId,
+            'batch_number' => $batchNumber,
+            'quantity_added' => $qty
+        ], "Added {$qty} units of {$product['name']} to {$locationType} (Batch {$batchNumber}).");
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try { $pdo->rollBack(); } catch (Throwable $ignored) {}
+        }
+        Auth::jsonError('Failed to add stock: ' . $e->getMessage());
+    }
+}
+
+// 3c. Create Brand-New Product with Initial Stock (Managers & Admins)
+if ($action === 'add_new_product_stock') {
+    Auth::requireRole(Auth::ROLE_ADMIN, Auth::ROLE_MANAGER);
+    $data = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+
+    $branchId = (int)($data['branch_id'] ?? $_SESSION['branch_id'] ?? 1);
+    $categoryId = (int)($data['category_id'] ?? 0);
+    $sku = strtoupper(trim($data['sku'] ?? ''));
+    $barcode = trim($data['barcode'] ?? '');
+    $name = trim($data['name'] ?? '');
+    $uom = trim($data['uom'] ?? 'unit') ?: 'unit';
+    $isPerish = !empty($data['is_perishable']) ? 'true' : 'false';
+    $costPrice = (float)($data['cost_price'] ?? 0);
+    $sellingPrice = (float)($data['selling_price'] ?? 0);
+    $reorderPoint = (int)($data['reorder_point'] ?? 10);
+
+    $initialQty = (float)($data['quantity'] ?? 0);
+    $locationType = strtoupper(trim($data['location_type'] ?? 'SHELF'));
+    if (!in_array($locationType, ['SHELF', 'BACKROOM'], true)) {
+        $locationType = 'SHELF';
+    }
+    $batchNumber = trim($data['batch_number'] ?? '');
+    $expiryDate = trim($data['expiry_date'] ?? '');
+
+    $currentUser = Auth::user();
+    $userId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
+
+    if (!$categoryId || !$sku || !$barcode || !$name) {
+        Auth::jsonError('Category, SKU, Barcode, and Product Name are required.');
+    }
+    if ($sellingPrice <= 0) {
+        Auth::jsonError('Selling price must be greater than 0.');
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $chk = $pdo->prepare("SELECT id FROM products WHERE sku = ? OR barcode = ?");
+        $chk->execute([$sku, $barcode]);
+        if ($chk->fetch()) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            Auth::jsonError('A product with this SKU or Barcode already exists.');
+        }
+
+        $shelfLife = $isPerish === 'true' ? 14 : 365;
+        $stmtProd = $pdo->prepare("
+            INSERT INTO products
+            (category_id, sku, barcode, name, uom, is_perishable, cost_price, selling_price, reorder_point, min_stock_level, max_stock_level, shelf_life_days, alert_before_expiry_days)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+        ");
+        $stmtProd->execute([
+            $categoryId, $sku, $barcode, $name, $uom, $isPerish,
+            $costPrice, $sellingPrice, $reorderPoint, max(1, intdiv($reorderPoint, 2)), max(50, $reorderPoint * 4),
+            $shelfLife, $isPerish === 'true' ? 3 : 30
+        ]);
+        $productId = (int)$stmtProd->fetchColumn();
+
+        if ($initialQty > 0) {
+            if (!$batchNumber) {
+                $batchNumber = 'LOT-' . date('Ymd') . '-P' . $productId;
+            }
+            if (!$expiryDate) {
+                $expiryDate = date('Y-m-d', strtotime("+{$shelfLife} days"));
+            }
+
+            $stmtBatch = $pdo->prepare("
+                INSERT INTO product_batches (product_id, batch_number, manufacture_date, expiry_date, unit_cost, status)
+                VALUES (?, ?, CURRENT_DATE, ?, ?, 'ACTIVE')
+                RETURNING id
+            ");
+            $stmtBatch->execute([$productId, $batchNumber, $expiryDate, $costPrice]);
+            $batchId = (int)$stmtBatch->fetchColumn();
+
+            $stmtInv = $pdo->prepare("
+                INSERT INTO inventory (branch_id, location_type, product_id, batch_id, quantity, updated_at)
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ");
+            $stmtInv->execute([$branchId, $locationType, $productId, $batchId, $initialQty]);
+
+            Database::logStockMovement(
+                $pdo, $branchId, $productId, $batchId, $locationType, 'STOCK_ADD',
+                $batchNumber, 0, $initialQty, $initialQty, $costPrice, $userId,
+                "Initial stock added with new product {$name}"
+            );
+        }
+
+        $pdo->commit();
+
+        FirebaseService::broadcast('STOCK_UPDATE', [
+            'action' => 'NEW_PRODUCT_STOCK',
+            'product_id' => $productId,
+            'branch_id' => $branchId,
+            'quantity' => $initialQty
+        ]);
+
+        Auth::jsonSuccess([
+            'product_id' => $productId,
+            'name' => $name,
+            'sku' => $sku,
+            'quantity_added' => $initialQty
+        ], "Created product '{$name}' and added {$initialQty} {$uom} to {$locationType}.");
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try { $pdo->rollBack(); } catch (Throwable $ignored) {}
+        }
+        Auth::jsonError('Failed to create product & stock: ' . $e->getMessage());
     }
 }
 

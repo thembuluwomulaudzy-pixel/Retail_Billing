@@ -244,6 +244,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="card-header">
                         <span class="card-title">🏢 Multi-Branch Real-Time Inventory Matrix</span>
                         <div class="toolbar-right">
+                            <button class="btn btn-primary btn-sm" data-role-min="manager" onclick="TC_App.openAddStockModal()">+ Add New Stock</button>
                             <button class="btn btn-secondary btn-sm" onclick="TC_App.loadStockView()">🔄 Refresh Stock</button>
                         </div>
                     </div>
@@ -1161,6 +1162,166 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
         </div>
     </div>
 
+    <!-- Modal 9: Manager Add New Stock (Existing Product or Brand-New Product) -->
+    <div class="modal-overlay" id="modal-add-stock">
+        <div class="modal-card wide">
+            <div class="modal-header">
+                <h3>📦 Add New Stock (Manager)</h3>
+                <button class="modal-close" onclick="TC_App.closeAddStockModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="sp-tab-bar" style="margin-bottom:16px;">
+                    <button type="button" id="tab-add-existing-stock" class="sp-tab sp-tab-active" onclick="TC_App.switchAddStockTab('existing')">Add to Existing Product</button>
+                    <button type="button" id="tab-add-new-product" class="sp-tab" onclick="TC_App.switchAddStockTab('new')">Create New Product + Stock</button>
+                </div>
+
+                <!-- Tab 1: Existing Product -->
+                <form id="form-add-existing-stock" onsubmit="event.preventDefault(); TC_App.submitAddExistingStock();">
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label>Product *</label>
+                            <select id="add-stock-product" class="form-control" required onchange="TC_App.onAddStockProductChange()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Target Branch *</label>
+                            <select id="add-stock-branch" class="form-control" required></select>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label>Location *</label>
+                            <select id="add-stock-location" class="form-control">
+                                <option value="SHELF">Sales Floor Shelf</option>
+                                <option value="BACKROOM">Backroom / Cold Room</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Quantity to Add *</label>
+                            <input type="number" step="0.01" min="0.01" id="add-stock-qty" class="form-control" value="20" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Unit Cost ($)</label>
+                            <input type="number" step="0.01" min="0" id="add-stock-cost" class="form-control" placeholder="Auto from product">
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label>Batch / Lot Number</label>
+                            <input type="text" id="add-stock-batch" class="form-control" placeholder="Auto-generated if blank">
+                        </div>
+                        <div class="form-group">
+                            <label>Expiry Date</label>
+                            <input type="date" id="add-stock-expiry" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>Notes</label>
+                            <input type="text" id="add-stock-notes" class="form-control" placeholder="e.g. Direct stock top-up">
+                        </div>
+                    </div>
+
+                    <div id="add-stock-error" style="display:none;padding:10px;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:6px;font-size:12px;margin-bottom:12px;"></div>
+
+                    <div class="modal-footer" style="padding:0;padding-top:16px;background:none;border-top:1px solid var(--border);">
+                        <button type="button" class="btn btn-secondary" onclick="TC_App.closeAddStockModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Add Stock to Inventory</button>
+                    </div>
+                </form>
+
+                <!-- Tab 2: Brand-New Product + Stock -->
+                <form id="form-add-new-product" style="display:none;" onsubmit="event.preventDefault(); TC_App.submitAddNewProductStock();">
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label>Product Name *</label>
+                            <input type="text" id="new-prod-name" class="form-control" placeholder="e.g. Organic Honey 500g" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Category *</label>
+                            <select id="new-prod-category" class="form-control" required></select>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label>SKU *</label>
+                            <input type="text" id="new-prod-sku" class="form-control" placeholder="e.g. PANT-HNY-500" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Barcode *</label>
+                            <input type="text" id="new-prod-barcode" class="form-control" placeholder="e.g. 8905001099" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Unit of Measure (UOM)</label>
+                            <select id="new-prod-uom" class="form-control">
+                                <option value="unit">unit</option>
+                                <option value="kg">kg</option>
+                                <option value="litres">litres</option>
+                                <option value="pack">pack</option>
+                                <option value="can">can</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label>Cost Price ($) *</label>
+                            <input type="number" step="0.01" min="0" id="new-prod-cost" class="form-control" value="2.00" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Selling Price ($) *</label>
+                            <input type="number" step="0.01" min="0.01" id="new-prod-price" class="form-control" value="3.50" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Reorder Point</label>
+                            <input type="number" min="0" id="new-prod-reorder" class="form-control" value="15">
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label>Initial Stock Qty *</label>
+                            <input type="number" step="0.01" min="0" id="new-prod-qty" class="form-control" value="30" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Initial Location</label>
+                            <select id="new-prod-location" class="form-control">
+                                <option value="SHELF">Sales Floor Shelf</option>
+                                <option value="BACKROOM">Backroom / Cold Room</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Target Branch</label>
+                            <select id="new-prod-branch" class="form-control"></select>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label>Batch / Lot Number</label>
+                            <input type="text" id="new-prod-batch" class="form-control" placeholder="Auto-generated if blank">
+                        </div>
+                        <div class="form-group">
+                            <label>Expiry Date</label>
+                            <input type="date" id="new-prod-expiry" class="form-control">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:8px;padding-top:24px;">
+                            <input type="checkbox" id="new-prod-perishable" style="width:18px;height:18px;">
+                            <label for="new-prod-perishable" style="margin:0;cursor:pointer;">Perishable Item (FEFO)</label>
+                        </div>
+                    </div>
+
+                    <div id="new-prod-error" style="display:none;padding:10px;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:6px;font-size:12px;margin-bottom:12px;"></div>
+
+                    <div class="modal-footer" style="padding:0;padding-top:16px;background:none;border-top:1px solid var(--border);">
+                        <button type="button" class="btn btn-secondary" onclick="TC_App.closeAddStockModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create Product &amp; Add Stock</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script src="assets/js/firebase-sync.js"></script>
     <script src="assets/js/scanner.js"></script>
@@ -1168,6 +1329,6 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/pos.js?v=20261201"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261201"></script>
+    <script src="assets/js/app.js?v=20261208"></script>
 </body>
 </html>
