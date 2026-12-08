@@ -96,7 +96,7 @@ CREATE TABLE products (
     max_stock_level INT NOT NULL DEFAULT 100,
     shelf_life_days INT DEFAULT 7,
     alert_before_expiry_days INT DEFAULT 3,
-    image_url VARCHAR(255),
+    image_url TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

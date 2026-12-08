@@ -13,11 +13,39 @@ $pdo = Database::getConnection();
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
+// Helper: ensure products.image_url supports Data URLs (TEXT) on existing databases
+function ensureImageColumnText(PDO $pdo): void {
+    try {
+        $maxLen = $pdo->query("
+            SELECT character_maximum_length
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'products' AND column_name = 'image_url'
+        ")->fetchColumn();
+        if ($maxLen !== false && $maxLen !== null) {
+            $pdo->exec("ALTER TABLE products ALTER COLUMN image_url TYPE TEXT");
+        }
+    } catch (Throwable $e) {
+        // Ignore if already altered or lacking privileges
+    }
+}
+
+function sanitizeImageUrl(?string $raw): ?string {
+    $val = trim((string)$raw);
+    if ($val === '') return null;
+    if (preg_match('/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+\/=]+$/i', $val)) {
+        return $val;
+    }
+    if (preg_match('/^https?:\/\/\S+$/i', $val)) {
+        return $val;
+    }
+    return null;
+}
+
 // 1. Multi-branch comparison matrix
 if ($action === 'matrix') {
     $stmt = $pdo->query("
         SELECT 
-            p.id as product_id, p.sku, p.barcode, p.name, p.uom, p.reorder_point,
+            p.id as product_id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.image_url,
             c.name as category_name,
             COALESCE(SUM(CASE WHEN i.branch_id = 1 AND i.location_type = 'SHELF' THEN i.quantity ELSE 0 END), 0) as br1_shelf,
             COALESCE(SUM(CASE WHEN i.branch_id = 1 AND i.location_type = 'BACKROOM' THEN i.quantity ELSE 0 END), 0) as br1_backroom,
@@ -31,7 +59,7 @@ if ($action === 'matrix') {
         JOIN categories c ON p.category_id = c.id
         LEFT JOIN inventory i ON p.id = i.product_id
         WHERE p.is_active = TRUE
-        GROUP BY p.id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, c.name
+        GROUP BY p.id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.image_url, c.name
         ORDER BY p.name ASC
     ");
     Auth::jsonSuccess($stmt->fetchAll());
@@ -159,11 +187,16 @@ if ($action === 'add_stock') {
     $batchNumber = trim($data['batch_number'] ?? '');
     $expiryDate = trim($data['expiry_date'] ?? '');
     $notes = trim($data['notes'] ?? 'Manager manual stock addition');
+    $imageUrl = sanitizeImageUrl($data['image_url'] ?? null);
     $currentUser = Auth::user();
     $userId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
 
     if (!$productId || $qty <= 0) {
         Auth::jsonError('Please select a product and enter a positive quantity.');
+    }
+
+    if ($imageUrl !== null) {
+        ensureImageColumnText($pdo);
     }
 
     $pdo->beginTransaction();
@@ -174,6 +207,11 @@ if ($action === 'add_stock') {
         if (!$product) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             Auth::jsonError('Selected product was not found.');
+        }
+
+        if ($imageUrl !== null) {
+            $imgStmt = $pdo->prepare("UPDATE products SET image_url = ? WHERE id = ?");
+            $imgStmt->execute([$imageUrl, $productId]);
         }
 
         $unitCost = isset($data['unit_cost']) && $data['unit_cost'] !== ''
@@ -269,6 +307,7 @@ if ($action === 'add_new_product_stock') {
     }
     $batchNumber = trim($data['batch_number'] ?? '');
     $expiryDate = trim($data['expiry_date'] ?? '');
+    $imageUrl = sanitizeImageUrl($data['image_url'] ?? null);
 
     $currentUser = Auth::user();
     $userId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
@@ -278,6 +317,10 @@ if ($action === 'add_new_product_stock') {
     }
     if ($sellingPrice <= 0) {
         Auth::jsonError('Selling price must be greater than 0.');
+    }
+
+    if ($imageUrl !== null) {
+        ensureImageColumnText($pdo);
     }
 
     $pdo->beginTransaction();
@@ -292,14 +335,14 @@ if ($action === 'add_new_product_stock') {
         $shelfLife = $isPerish === 'true' ? 14 : 365;
         $stmtProd = $pdo->prepare("
             INSERT INTO products
-            (category_id, sku, barcode, name, uom, is_perishable, cost_price, selling_price, reorder_point, min_stock_level, max_stock_level, shelf_life_days, alert_before_expiry_days)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (category_id, sku, barcode, name, uom, is_perishable, cost_price, selling_price, reorder_point, min_stock_level, max_stock_level, shelf_life_days, alert_before_expiry_days, image_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id
         ");
         $stmtProd->execute([
             $categoryId, $sku, $barcode, $name, $uom, $isPerish,
             $costPrice, $sellingPrice, $reorderPoint, max(1, intdiv($reorderPoint, 2)), max(50, $reorderPoint * 4),
-            $shelfLife, $isPerish === 'true' ? 3 : 30
+            $shelfLife, $isPerish === 'true' ? 3 : 30, $imageUrl
         ]);
         $productId = (int)$stmtProd->fetchColumn();
 

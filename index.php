@@ -1221,6 +1221,16 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                         </div>
                     </div>
 
+                    <div class="form-group">
+                        <label>Product Image (Optional - updates product image)</label>
+                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                            <img id="add-stock-img-preview" src="" alt="Preview" style="display:none;width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">
+                            <input type="file" id="add-stock-image-file" class="form-control" accept="image/*" style="flex:1;min-width:200px;" onchange="TC_App.handleStockImageUpload(this, 'existing')">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="TC_App.clearStockImage('existing')">Clear</button>
+                        </div>
+                        <input type="hidden" id="add-stock-image-data" value="">
+                    </div>
+
                     <div id="add-stock-error" style="display:none;padding:10px;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:6px;font-size:12px;margin-bottom:12px;"></div>
 
                     <div class="modal-footer" style="padding:0;padding-top:16px;background:none;border-top:1px solid var(--border);">
@@ -1311,6 +1321,16 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                         </div>
                     </div>
 
+                    <div class="form-group">
+                        <label>Product Image (Optional)</label>
+                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                            <img id="new-prod-img-preview" src="" alt="Preview" style="display:none;width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">
+                            <input type="file" id="new-prod-image-file" class="form-control" accept="image/*" style="flex:1;min-width:200px;" onchange="TC_App.handleStockImageUpload(this, 'new')">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="TC_App.clearStockImage('new')">Clear</button>
+                        </div>
+                        <input type="hidden" id="new-prod-image-data" value="">
+                    </div>
+
                     <div id="new-prod-error" style="display:none;padding:10px;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:6px;font-size:12px;margin-bottom:12px;"></div>
 
                     <div class="modal-footer" style="padding:0;padding-top:16px;background:none;border-top:1px solid var(--border);">
@@ -1326,9 +1346,9 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/firebase-sync.js"></script>
     <script src="assets/js/scanner.js"></script>
     <script src="assets/js/charts.js"></script>
-    <script src="assets/js/pos.js?v=20261201"></script>
+    <script src="assets/js/pos.js?v=20261208b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261208"></script>
+    <script src="assets/js/app.js?v=20261208b"></script>
 </body>
 </html>

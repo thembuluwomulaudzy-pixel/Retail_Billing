@@ -226,9 +226,20 @@ const TC_App = {
             if (json.success) {
                 const tbody = document.querySelector('#table-stock-matrix tbody');
                 if (!tbody) return;
-                tbody.innerHTML = json.data.map(p => `
+                tbody.innerHTML = json.data.map(p => {
+                    const thumb = p.image_url
+                        ? `<img src="${p.image_url}" alt="${p.name.replace(/"/g, '&quot;')}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;">`
+                        : `<div style="width:38px;height:38px;border-radius:6px;background:var(--primary-light);border:1px solid var(--primary-border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">📦</div>`;
+                    return `
                     <tr>
-                        <td><strong>${p.name}</strong><br><small class="text-muted">${p.sku} | ${p.barcode}</small></td>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                ${thumb}
+                                <div>
+                                    <strong>${p.name}</strong><br><small class="text-muted">${p.sku} | ${p.barcode}</small>
+                                </div>
+                            </div>
+                        </td>
                         <td>${p.category_name}</td>
                         <td><span class="badge-tag shelf">${p.br1_shelf}</span> / <span class="badge-tag backroom">${p.br1_backroom}</span> (<strong>${p.br1_total}</strong>)</td>
                         <td><span class="badge-tag shelf">${p.br2_shelf}</span> / <span class="badge-tag backroom">${p.br2_backroom}</span> (<strong>${p.br2_total}</strong>)</td>
@@ -244,7 +255,8 @@ const TC_App = {
                             ${this.hasMinRole('manager') ? `<button class="btn btn-accent btn-sm" onclick="TC_App.openAddStockModal(${p.product_id})">+ Add Stock</button>` : ''}
                         </td>
                     </tr>
-                `).join('');
+                `;
+                }).join('');
             }
         } catch (e) {
             this.toast('Error loading stock matrix: ' + e.message, 'danger');
@@ -323,6 +335,8 @@ const TC_App = {
 
         document.getElementById('add-stock-error').style.display = 'none';
         document.getElementById('new-prod-error').style.display = 'none';
+        this.clearStockImage('existing');
+        this.clearStockImage('new');
         this.switchAddStockTab('existing');
         modal.classList.add('active');
 
@@ -353,7 +367,7 @@ const TC_App = {
                 const pSel = document.getElementById('add-stock-product');
                 if (pSel) {
                     pSel.innerHTML = this._addStockProducts.map(p =>
-                        `<option value="${p.id}" data-cost="${p.cost_price}">${p.name} (${p.sku}) - Cur: ${p.total_stock} ${p.uom}</option>`
+                        `<option value="${p.id}" data-cost="${p.cost_price}" data-image="${(p.image_url || '').replace(/"/g, '&quot;')}">${p.name} (${p.sku}) - Cur: ${p.total_stock} ${p.uom}</option>`
                     ).join('');
                     if (preselectProductId) {
                         pSel.value = String(preselectProductId);
@@ -398,6 +412,78 @@ const TC_App = {
         if (opt && opt.dataset.cost) {
             costInput.value = parseFloat(opt.dataset.cost).toFixed(2);
         }
+        const preview = document.getElementById('add-stock-img-preview');
+        const hidden = document.getElementById('add-stock-image-data');
+        if (preview && hidden && !hidden.value) {
+            const existingImg = opt?.dataset?.image || '';
+            if (existingImg) {
+                preview.src = existingImg;
+                preview.style.display = 'block';
+            } else {
+                preview.src = '';
+                preview.style.display = 'none';
+            }
+        }
+    },
+
+    handleStockImageUpload(inputEl, mode) {
+        const file = inputEl?.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            this.toast('Please select a valid image file (PNG, JPG, WEBP).', 'warning');
+            inputEl.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const maxDim = 320;
+                let w = img.width;
+                let h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    if (w >= h) {
+                        h = Math.round((h * maxDim) / w);
+                        w = maxDim;
+                    } else {
+                        w = Math.round((w * maxDim) / h);
+                        h = maxDim;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                const dataUrl = canvas.toDataURL(mime, 0.82);
+
+                const previewId = mode === 'new' ? 'new-prod-img-preview' : 'add-stock-img-preview';
+                const dataId = mode === 'new' ? 'new-prod-image-data' : 'add-stock-image-data';
+                const preview = document.getElementById(previewId);
+                const hidden = document.getElementById(dataId);
+                if (hidden) hidden.value = dataUrl;
+                if (preview) {
+                    preview.src = dataUrl;
+                    preview.style.display = 'block';
+                }
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    },
+
+    clearStockImage(mode) {
+        const isNew = mode === 'new';
+        const fileEl = document.getElementById(isNew ? 'new-prod-image-file' : 'add-stock-image-file');
+        const hiddenEl = document.getElementById(isNew ? 'new-prod-image-data' : 'add-stock-image-data');
+        const previewEl = document.getElementById(isNew ? 'new-prod-img-preview' : 'add-stock-img-preview');
+        if (fileEl) fileEl.value = '';
+        if (hiddenEl) hiddenEl.value = '';
+        if (previewEl) {
+            previewEl.src = '';
+            previewEl.style.display = 'none';
+        }
     },
 
     async submitAddExistingStock() {
@@ -412,7 +498,8 @@ const TC_App = {
             unit_cost: document.getElementById('add-stock-cost').value,
             batch_number: document.getElementById('add-stock-batch').value.trim(),
             expiry_date: document.getElementById('add-stock-expiry').value,
-            notes: document.getElementById('add-stock-notes').value.trim() || 'Manager manual stock addition'
+            notes: document.getElementById('add-stock-notes').value.trim() || 'Manager manual stock addition',
+            image_url: document.getElementById('add-stock-image-data').value
         };
 
         try {
@@ -454,7 +541,8 @@ const TC_App = {
             branch_id: parseInt(document.getElementById('new-prod-branch').value || this.currentBranchId),
             batch_number: document.getElementById('new-prod-batch').value.trim(),
             expiry_date: document.getElementById('new-prod-expiry').value,
-            is_perishable: document.getElementById('new-prod-perishable').checked
+            is_perishable: document.getElementById('new-prod-perishable').checked,
+            image_url: document.getElementById('new-prod-image-data').value
         };
 
         try {
