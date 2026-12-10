@@ -20,6 +20,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <link rel="stylesheet" href="assets/css/print.css?v=20261201" media="print">
     <!-- Chart.js CDN with safe fallback -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Mobile Camera QR & Barcode Scanner -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <!-- Firebase SDK (Compat) -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
@@ -148,8 +150,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 <div class="live-indicator" id="live-status-badge">
                     <span class="live-dot"></span> Firebase Real-Time
                 </div>
-                <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal()">
-                    📟 Barcode Scanner
+                <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)">
+                    📷 Scan QR / Barcode
                 </button>
                 <a href="test_suite.php" target="_blank" class="btn btn-secondary btn-sm">
                     🧪 Automated Tests
@@ -252,6 +254,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="card-header">
                         <span class="card-title">🏢 Multi-Branch Real-Time Inventory Matrix</span>
                         <div class="toolbar-right">
+                            <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)">📷 Scan Stock QR</button>
                             <button class="btn btn-primary btn-sm" data-role-min="manager" onclick="TC_App.openAddStockModal()">+ Add New Stock</button>
                             <button class="btn btn-secondary btn-sm" onclick="TC_App.loadStockView()">🔄 Refresh Stock</button>
                         </div>
@@ -287,8 +290,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                                 <span class="search-icon">🔍</span>
                                 <input type="text" class="scanner-input" placeholder="Scan barcode or type name..." oninput="TC_POS.searchProducts(this.value)">
                             </div>
-                            <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal()">
-                                📟 Test Scan
+                            <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)">
+                                📷 Scan QR
                             </button>
                         </div>
                         <div class="pos-categories-tabs" id="pos-categories"></div>
@@ -964,19 +967,43 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
          MODALS
          =================================================================== -->
 
-    <!-- Modal 1: Barcode Scanner Simulation -->
+    <!-- Modal 1: Mobile QR & Barcode Scanner -->
     <div class="modal-overlay" id="modal-scanner-sim">
         <div class="modal-card">
             <div class="modal-header">
-                <h3>📟 Barcode Scanner Simulator</h3>
+                <h3>📷 Mobile QR &amp; Barcode Scanner</h3>
                 <button class="modal-close" onclick="BarcodeScanner.closeSimModal()">✕</button>
             </div>
             <div class="modal-body">
-                <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
-                    Scan using your connected USB handheld barcode scanner, or choose a barcode below to simulate a real-time scan event:
+                <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">
+                    Use your phone camera to scan a product QR code or barcode, or enter/select a code manually below:
                 </p>
+
+                <!-- Mobile Camera Scanner Controls -->
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                    <button type="button" id="btn-start-qr-cam" class="btn btn-primary btn-sm" onclick="BarcodeScanner.startCamera()">
+                        📷 Start Rear Camera
+                    </button>
+                    <button type="button" id="btn-stop-qr-cam" class="btn btn-danger btn-sm" style="display:none;" onclick="BarcodeScanner.stopCamera()">
+                        ⏹ Stop Camera
+                    </button>
+                    <button type="button" id="btn-flip-qr-cam" class="btn btn-secondary btn-sm" style="display:none;" onclick="BarcodeScanner.flipCamera()">
+                        🔄 Flip Camera
+                    </button>
+                    <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer;">
+                        🖼️ Scan Photo
+                        <input type="file" id="qr-photo-input" accept="image/*" capture="environment" style="display:none;" onchange="BarcodeScanner.scanImageFile(this)">
+                    </label>
+                </div>
+
+                <!-- Camera Viewport -->
+                <div id="qr-reader-wrap" style="display:none;margin-bottom:14px;border:2px solid var(--primary-border);border-radius:var(--radius-sm);overflow:hidden;background:#000;">
+                    <div id="qr-reader" style="width:100%;"></div>
+                </div>
+                <div id="qr-cam-status" style="display:none;font-size:12px;margin-bottom:12px;padding:8px 10px;border-radius:6px;background:var(--primary-light);color:var(--primary-darker);"></div>
+
                 <div class="form-group">
-                    <label>Scan Barcode / SKU</label>
+                    <label>Scan or Type Barcode / QR / SKU</label>
                     <input type="text" id="sim-barcode-input" class="form-control" placeholder="e.g. 8901001001" onkeydown="if(event.key==='Enter') BarcodeScanner.submitSimScan()">
                 </div>
                 <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:var(--dark);">Quick Test Barcodes:</div>
@@ -990,7 +1017,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="BarcodeScanner.closeSimModal()">Cancel</button>
-                <button class="btn btn-primary" onclick="BarcodeScanner.submitSimScan()">Trigger Scan</button>
+                <button class="btn btn-primary" onclick="BarcodeScanner.submitSimScan()">Lookup / Add</button>
             </div>
         </div>
     </div>
@@ -1480,7 +1507,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
 
     <!-- Scripts -->
     <script src="assets/js/firebase-sync.js"></script>
-    <script src="assets/js/scanner.js"></script>
+    <script src="assets/js/scanner.js?v=20261210"></script>
     <script src="assets/js/charts.js"></script>
     <script src="assets/js/pos.js?v=20261208b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
