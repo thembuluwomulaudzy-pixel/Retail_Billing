@@ -122,7 +122,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="user-role" id="user-role-badge">Role</div>
                 </div>
             </div>
-            <button class="btn-icon" title="Logout" onclick="TC_App.logout()">🚪</button>
+            <button type="button" class="btn btn-danger btn-sm" title="Logout" onclick="TC_App.logout()">🚪 Logout</button>
         </div>
     </aside>
 
@@ -149,6 +149,9 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 <a href="test_suite.php" target="_blank" class="btn btn-secondary btn-sm">
                     🧪 Automated Tests
                 </a>
+                <button type="button" class="btn btn-danger btn-sm" onclick="TC_App.logout()">
+                    🚪 Logout
+                </button>
             </div>
         </header>
 
