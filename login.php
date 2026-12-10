@@ -99,14 +99,14 @@ if (Auth::check()) {
             </div>
         </div>
 
-        <form id="login-form" onsubmit="handleLogin(event)">
+        <form id="login-form" onsubmit="handleLogin(event)" autocomplete="off">
             <div class="form-group">
                 <label for="username">Username</label>
-                <input type="text" id="username" class="form-control" placeholder="Enter username" required value="admin">
+                <input type="text" id="username" class="form-control" placeholder="Enter username" required value="" autocomplete="off">
             </div>
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" class="form-control" placeholder="Enter password" required value="password123">
+                <input type="password" id="password" class="form-control" placeholder="Enter password" required value="" autocomplete="new-password">
             </div>
 
             <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:14px;margin-top:8px;">
