@@ -103,6 +103,11 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 </a>
             </li>
             <li class="nav-item" data-role-min="manager">
+                <a class="nav-link" data-view="branches">
+                    <span>🏢 Branch Monitor</span>
+                </a>
+            </li>
+            <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="audit">
                     <span>📜 Audit Trail</span>
                 </a>
@@ -755,6 +760,134 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 </div>
             </section>
 
+            <!-- 9b. VIEW: BRANCH MONITOR & RECORDS -->
+            <section id="view-branches" class="view-panel" style="display:none;">
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-info">
+                            <h3>Branches Using System</h3>
+                            <div class="kpi-value" id="bm-active-branches">0 / 0</div>
+                            <div class="kpi-sub">Active branches with records</div>
+                        </div>
+                        <div class="kpi-icon kpi-green">🏢</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-info">
+                            <h3>Assigned Staff</h3>
+                            <div class="kpi-value" id="bm-total-staff">0</div>
+                            <div class="kpi-sub">Across all branches</div>
+                        </div>
+                        <div class="kpi-icon kpi-blue">👥</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-info">
+                            <h3>Total Branch Sales</h3>
+                            <div class="kpi-value" id="bm-total-sales">$0.00</div>
+                            <div class="kpi-sub"><span id="bm-total-receipts">0</span> completed receipts</div>
+                        </div>
+                        <div class="kpi-icon kpi-amber">💳</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-info">
+                            <h3>Total Stock Records</h3>
+                            <div class="kpi-value" id="bm-total-movements">0</div>
+                            <div class="kpi-sub">Audit movements logged</div>
+                        </div>
+                        <div class="kpi-icon kpi-purple">📜</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🏢 Branches Using System &amp; Activity Summary</span>
+                        <button class="btn btn-secondary btn-sm" onclick="TC_App.loadBranchesMonitorView()">🔄 Refresh Monitor</button>
+                    </div>
+                    <div class="card-body" style="padding:0;">
+                        <div class="table-responsive">
+                            <table class="data-table" id="table-branch-monitor">
+                                <thead>
+                                    <tr>
+                                        <th>Branch</th>
+                                        <th>System Usage</th>
+                                        <th>Staff</th>
+                                        <th>SKUs / Units</th>
+                                        <th>Stock Value</th>
+                                        <th>Sales (Receipts)</th>
+                                        <th>GRNs / POs</th>
+                                        <th>Audit Records</th>
+                                        <th>Last Activity</th>
+                                        <th>Records</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Branch Records Drilldown Card -->
+                <div class="card" id="branch-records-card" style="display:none;">
+                    <div class="card-header">
+                        <span class="card-title" id="branch-records-title">📋 Branch Records</span>
+                        <span id="branch-records-meta" style="font-size:12px;color:var(--text-muted);"></span>
+                    </div>
+                    <div class="card-body">
+                        <div class="sp-tab-bar" style="margin-bottom:16px;">
+                            <button type="button" class="sp-tab sp-tab-active" data-br-tab="sales" onclick="TC_App.switchBranchRecordTab('sales')">💳 Sales</button>
+                            <button type="button" class="sp-tab" data-br-tab="grns" onclick="TC_App.switchBranchRecordTab('grns')">📥 GRNs</button>
+                            <button type="button" class="sp-tab" data-br-tab="inventory" onclick="TC_App.switchBranchRecordTab('inventory')">📦 Inventory</button>
+                            <button type="button" class="sp-tab" data-br-tab="movements" onclick="TC_App.switchBranchRecordTab('movements')">📜 Movements</button>
+                            <button type="button" class="sp-tab" data-br-tab="staff" onclick="TC_App.switchBranchRecordTab('staff')">👥 Staff</button>
+                        </div>
+
+                        <div id="br-panel-sales" class="br-tab-panel">
+                            <div class="table-responsive" style="max-height:360px;overflow-y:auto;">
+                                <table class="data-table">
+                                    <thead><tr><th>Receipt #</th><th>Date / Time</th><th>Cashier</th><th>Method</th><th>Total</th><th>Status</th></tr></thead>
+                                    <tbody id="br-tbody-sales"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="br-panel-grns" class="br-tab-panel" style="display:none;">
+                            <div class="table-responsive" style="max-height:360px;overflow-y:auto;">
+                                <table class="data-table">
+                                    <thead><tr><th>GRN #</th><th>Received Date</th><th>Supplier</th><th>Invoice #</th><th>Total Qty</th><th>Total Value</th><th>Received By</th></tr></thead>
+                                    <tbody id="br-tbody-grns"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="br-panel-inventory" class="br-tab-panel" style="display:none;">
+                            <div class="table-responsive" style="max-height:360px;overflow-y:auto;">
+                                <table class="data-table">
+                                    <thead><tr><th>Product / SKU</th><th>Category</th><th>Shelf</th><th>Backroom</th><th>Total Qty</th><th>Cost Value</th></tr></thead>
+                                    <tbody id="br-tbody-inventory"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="br-panel-movements" class="br-tab-panel" style="display:none;">
+                            <div class="table-responsive" style="max-height:360px;overflow-y:auto;">
+                                <table class="data-table">
+                                    <thead><tr><th>Timestamp</th><th>Product / SKU</th><th>Location</th><th>Type</th><th>Ref</th><th>Change</th><th>After</th><th>User</th></tr></thead>
+                                    <tbody id="br-tbody-movements"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="br-panel-staff" class="br-tab-panel" style="display:none;">
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead><tr><th>Full Name</th><th>Username</th><th>Role</th><th>Email</th><th>Status</th></tr></thead>
+                                    <tbody id="br-tbody-staff"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- 10. VIEW: AUDIT TRAIL -->
             <section id="view-audit" class="view-panel" style="display:none;">
                 <div class="card">
@@ -1352,6 +1485,6 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/pos.js?v=20261208b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261208b"></script>
+    <script src="assets/js/app.js?v=20261210"></script>
 </body>
 </html>

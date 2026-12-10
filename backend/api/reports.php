@@ -636,6 +636,178 @@ switch ($action) {
         ]);
         break;
 
+    // 14. Branch Monitor — overview of all branches using the system & their activity counts
+    case 'branch_monitor':
+        Auth::requireRole(Auth::ROLE_ADMIN, Auth::ROLE_MANAGER);
+        $stmt = $pdo->query("
+            SELECT
+                b.id, b.code, b.name, b.address, b.phone, b.is_active, b.created_at,
+                COALESCE(u_agg.staff_count, 0)         AS staff_count,
+                COALESCE(inv_agg.sku_count, 0)         AS sku_count,
+                COALESCE(inv_agg.total_units, 0)       AS total_units,
+                COALESCE(inv_agg.stock_value, 0)       AS stock_value,
+                COALESCE(s_agg.sales_count, 0)         AS sales_count,
+                COALESCE(s_agg.sales_revenue, 0)       AS sales_revenue,
+                s_agg.last_sale_at,
+                COALESCE(g_agg.grn_count, 0)           AS grn_count,
+                g_agg.last_grn_at,
+                COALESCE(po_agg.po_count, 0)           AS po_count,
+                COALESCE(sm_agg.movement_count, 0)     AS movement_count,
+                sm_agg.last_movement_at
+            FROM branches b
+            LEFT JOIN (
+                SELECT branch_id, COUNT(*) AS staff_count
+                FROM users
+                WHERE is_active = TRUE AND branch_id IS NOT NULL
+                GROUP BY branch_id
+            ) u_agg ON b.id = u_agg.branch_id
+            LEFT JOIN (
+                SELECT i.branch_id,
+                       COUNT(DISTINCT CASE WHEN i.quantity > 0 THEN i.product_id END) AS sku_count,
+                       COALESCE(SUM(i.quantity), 0) AS total_units,
+                       COALESCE(SUM(i.quantity * pb.unit_cost), 0) AS stock_value
+                FROM inventory i
+                JOIN product_batches pb ON i.batch_id = pb.id
+                GROUP BY i.branch_id
+            ) inv_agg ON b.id = inv_agg.branch_id
+            LEFT JOIN (
+                SELECT branch_id,
+                       COUNT(*) AS sales_count,
+                       COALESCE(SUM(total_amount), 0) AS sales_revenue,
+                       MAX(sale_time) AS last_sale_at
+                FROM sales
+                WHERE status = 'COMPLETED'
+                GROUP BY branch_id
+            ) s_agg ON b.id = s_agg.branch_id
+            LEFT JOIN (
+                SELECT branch_id,
+                       COUNT(*) AS grn_count,
+                       MAX(received_date) AS last_grn_at
+                FROM goods_received_notes
+                GROUP BY branch_id
+            ) g_agg ON b.id = g_agg.branch_id
+            LEFT JOIN (
+                SELECT branch_id, COUNT(*) AS po_count
+                FROM purchase_orders
+                GROUP BY branch_id
+            ) po_agg ON b.id = po_agg.branch_id
+            LEFT JOIN (
+                SELECT branch_id,
+                       COUNT(*) AS movement_count,
+                       MAX(created_at) AS last_movement_at
+                FROM stock_movements
+                GROUP BY branch_id
+            ) sm_agg ON b.id = sm_agg.branch_id
+            ORDER BY b.id ASC
+        ");
+        $branches = $stmt->fetchAll();
+
+        foreach ($branches as &$br) {
+            $dates = array_filter([$br['last_sale_at'], $br['last_grn_at'], $br['last_movement_at']]);
+            $br['last_activity_at'] = !empty($dates) ? max($dates) : null;
+            $hasRecords = ((int)$br['sales_count'] > 0) || ((int)$br['grn_count'] > 0) || ((int)$br['movement_count'] > 0) || ((float)$br['total_units'] > 0);
+            $br['using_system'] = ((bool)$br['is_active']) && ($hasRecords || (int)$br['staff_count'] > 0);
+        }
+
+        Auth::jsonSuccess($branches);
+        break;
+
+    // 15. Branch Records Drilldown — detailed records for a specific branch
+    case 'branch_records':
+        Auth::requireRole(Auth::ROLE_ADMIN, Auth::ROLE_MANAGER);
+        $targetBranchId = (int)($_GET['target_branch_id'] ?? $branchId);
+        if ($targetBranchId <= 0) {
+            Auth::jsonError('Valid branch ID is required.');
+        }
+
+        $bStmt = $pdo->prepare("SELECT id, code, name, address, phone, is_active FROM branches WHERE id = ?");
+        $bStmt->execute([$targetBranchId]);
+        $branchInfo = $bStmt->fetch();
+        if (!$branchInfo) {
+            Auth::jsonError('Branch not found.', 404);
+        }
+
+        // Recent Sales
+        $salesStmt = $pdo->prepare("
+            SELECT s.id, s.receipt_number, s.sale_time, s.total_amount, s.payment_method, s.status,
+                   COALESCE(u.full_name, 'System') AS cashier_name
+            FROM sales s
+            LEFT JOIN users u ON s.cashier_id = u.id
+            WHERE s.branch_id = ?
+            ORDER BY s.sale_time DESC
+            LIMIT 50
+        ");
+        $salesStmt->execute([$targetBranchId]);
+
+        // Recent GRNs / Purchases
+        $grnStmt = $pdo->prepare("
+            SELECT g.id, g.grn_number, g.received_date, g.invoice_number,
+                   s.name AS supplier_name,
+                   COALESCE(u.full_name, 'System') AS received_by,
+                   COALESCE(SUM(gi.quantity_received), 0) AS total_qty,
+                   COALESCE(SUM(gi.quantity_received * gi.unit_cost), 0) AS total_value
+            FROM goods_received_notes g
+            JOIN suppliers s ON g.supplier_id = s.id
+            LEFT JOIN users u ON g.received_by = u.id
+            LEFT JOIN goods_received_items gi ON g.id = gi.grn_id
+            WHERE g.branch_id = ?
+            GROUP BY g.id, g.grn_number, g.received_date, g.invoice_number, s.name, u.full_name
+            ORDER BY g.received_date DESC
+            LIMIT 50
+        ");
+        $grnStmt->execute([$targetBranchId]);
+
+        // Current Inventory
+        $invStmt = $pdo->prepare("
+            SELECT p.sku, p.name AS product_name, p.uom, c.name AS category_name,
+                   COALESCE(SUM(CASE WHEN i.location_type = 'SHELF' THEN i.quantity ELSE 0 END), 0) AS shelf_qty,
+                   COALESCE(SUM(CASE WHEN i.location_type = 'BACKROOM' THEN i.quantity ELSE 0 END), 0) AS backroom_qty,
+                   COALESCE(SUM(i.quantity), 0) AS total_qty,
+                   COALESCE(SUM(i.quantity * pb.unit_cost), 0) AS cost_value
+            FROM inventory i
+            JOIN products p ON i.product_id = p.id
+            JOIN categories c ON p.category_id = c.id
+            JOIN product_batches pb ON i.batch_id = pb.id
+            WHERE i.branch_id = ? AND i.quantity > 0
+            GROUP BY p.id, p.sku, p.name, p.uom, c.name
+            ORDER BY cost_value DESC
+        ");
+        $invStmt->execute([$targetBranchId]);
+
+        // Recent Stock Movements
+        $movStmt = $pdo->prepare("
+            SELECT sm.created_at, p.name AS product_name, p.sku, sm.location_type,
+                   sm.movement_type, sm.reference_id, sm.quantity_before, sm.quantity_change, sm.quantity_after,
+                   COALESCE(u.full_name, 'System') AS user_name
+            FROM stock_movements sm
+            JOIN products p ON sm.product_id = p.id
+            LEFT JOIN users u ON sm.user_id = u.id
+            WHERE sm.branch_id = ?
+            ORDER BY sm.created_at DESC
+            LIMIT 50
+        ");
+        $movStmt->execute([$targetBranchId]);
+
+        // Assigned Staff
+        $staffStmt = $pdo->prepare("
+            SELECT u.id, u.full_name, u.username, u.email, r.name AS role_name, u.is_active
+            FROM users u
+            JOIN roles r ON u.role_id = r.id
+            WHERE u.branch_id = ?
+            ORDER BY r.id ASC, u.full_name ASC
+        ");
+        $staffStmt->execute([$targetBranchId]);
+
+        Auth::jsonSuccess([
+            'branch'    => $branchInfo,
+            'sales'     => $salesStmt->fetchAll(),
+            'grns'      => $grnStmt->fetchAll(),
+            'inventory' => $invStmt->fetchAll(),
+            'movements' => $movStmt->fetchAll(),
+            'staff'     => $staffStmt->fetchAll()
+        ]);
+        break;
+
     default:
         Auth::jsonError('Invalid report action.');
 }

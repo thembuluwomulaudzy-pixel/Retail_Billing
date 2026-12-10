@@ -159,6 +159,7 @@ const TC_App = {
             'transfers': 'Inter-Branch Stock Transfers',
             'sp-reports': 'Sales & Purchases Report Center',
             'reports': 'Analytics, ABC Classification & Valuation',
+            'branches': 'Branch Usage & Records Monitor',
             'audit': 'Stock Movement Audit Trail',
             'users': 'Staff Access & Role Management'
         };
@@ -181,6 +182,7 @@ const TC_App = {
             case 'transfers': this.loadTransfersView(); break;
             case 'sp-reports': this.loadSPReportsView(); break;
             case 'reports': this.loadReportsView(); break;
+            case 'branches': this.loadBranchesMonitorView(); break;
             case 'audit': this.loadAuditView(); break;
             case 'users': this.loadUsersView(); break;
         }
@@ -1097,6 +1099,181 @@ const TC_App = {
 
     // Legacy tab switcher kept for backward compat (no-op, TC_Reports handles it now)
     async switchReportTab(tab) {},
+
+    // 11b. Branch Usage & Records Monitor
+    async loadBranchesMonitorView() {
+        try {
+            const res = await fetch('api/reports.php?action=branch_monitor');
+            const json = await res.json();
+            if (!json.success) {
+                this.toast(json.error || 'Failed to load branch monitor.', 'danger');
+                return;
+            }
+            const branches = json.data || [];
+            const activeUsing = branches.filter(b => b.using_system).length;
+            const totalStaff = branches.reduce((s, b) => s + parseInt(b.staff_count || 0, 10), 0);
+            const totalSales = branches.reduce((s, b) => s + parseFloat(b.sales_revenue || 0), 0);
+            const totalReceipts = branches.reduce((s, b) => s + parseInt(b.sales_count || 0, 10), 0);
+            const totalMovements = branches.reduce((s, b) => s + parseInt(b.movement_count || 0, 10), 0);
+
+            document.getElementById('bm-active-branches').innerText = `${activeUsing} / ${branches.length}`;
+            document.getElementById('bm-total-staff').innerText = totalStaff.toLocaleString();
+            document.getElementById('bm-total-sales').innerText = '$' + totalSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('bm-total-receipts').innerText = totalReceipts.toLocaleString();
+            document.getElementById('bm-total-movements').innerText = totalMovements.toLocaleString();
+
+            const tbody = document.querySelector('#table-branch-monitor tbody');
+            if (tbody) {
+                tbody.innerHTML = branches.map(b => {
+                    const statusBadge = b.using_system
+                        ? '<span class="badge-tag success">ACTIVE IN USE</span>'
+                        : (b.is_active ? '<span class="badge-tag warning">NO RECORDS YET</span>' : '<span class="badge-tag critical">INACTIVE</span>');
+                    const lastAct = b.last_activity_at ? String(b.last_activity_at).slice(0, 16) : 'No activity yet';
+
+                    return `
+                        <tr>
+                            <td>
+                                <strong>${b.name}</strong><br>
+                                <small class="text-muted">${b.code} | ${b.address || ''}</small>
+                            </td>
+                            <td>${statusBadge}</td>
+                            <td><strong>${parseInt(b.staff_count || 0, 10)}</strong></td>
+                            <td>${parseInt(b.sku_count || 0, 10)} SKUs<br><small class="text-muted">${parseFloat(b.total_units || 0).toFixed(1)} units</small></td>
+                            <td><strong>$${parseFloat(b.stock_value || 0).toFixed(2)}</strong></td>
+                            <td><strong>$${parseFloat(b.sales_revenue || 0).toFixed(2)}</strong><br><small class="text-muted">${parseInt(b.sales_count || 0, 10)} receipts</small></td>
+                            <td>${parseInt(b.grn_count || 0, 10)} GRNs / ${parseInt(b.po_count || 0, 10)} POs</td>
+                            <td><strong>${parseInt(b.movement_count || 0, 10)}</strong></td>
+                            <td><small>${lastAct}</small></td>
+                            <td>
+                                <button class="btn btn-primary btn-sm" onclick="TC_App.loadBranchRecords(${b.id})">View Records</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            if (branches.length > 0 && !this._selectedMonitorBranchId) {
+                this.loadBranchRecords(branches[0].id);
+            }
+        } catch (e) {
+            this.toast('Failed to load branch monitor: ' + e.message, 'danger');
+        }
+    },
+
+    async loadBranchRecords(branchId) {
+        this._selectedMonitorBranchId = branchId;
+        const card = document.getElementById('branch-records-card');
+        if (card) card.style.display = 'block';
+
+        try {
+            const res = await fetch(`api/reports.php?action=branch_records&target_branch_id=${branchId}`);
+            const json = await res.json();
+            if (!json.success) {
+                this.toast(json.error || 'Failed to load branch records.', 'danger');
+                return;
+            }
+            const d = json.data;
+            const br = d.branch || {};
+            document.getElementById('branch-records-title').innerText = `📋 ${br.name || 'Branch'} (${br.code || ''}) — Live Records`;
+            document.getElementById('branch-records-meta').innerText = `${br.address || ''} ${br.phone ? '| ' + br.phone : ''}`;
+
+            // Sales
+            const salesBody = document.getElementById('br-tbody-sales');
+            if (salesBody) {
+                const rows = d.sales || [];
+                salesBody.innerHTML = rows.length ? rows.map(s => `
+                    <tr>
+                        <td><strong>${s.receipt_number}</strong></td>
+                        <td><small>${String(s.sale_time || '').slice(0, 16)}</small></td>
+                        <td>${s.cashier_name}</td>
+                        <td><span class="badge-tag info">${s.payment_method}</span></td>
+                        <td><strong>$${parseFloat(s.total_amount || 0).toFixed(2)}</strong></td>
+                        <td><span class="badge-tag ${s.status === 'COMPLETED' ? 'success' : 'critical'}">${s.status}</span></td>
+                    </tr>
+                `).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No sales records for this branch yet.</td></tr>';
+            }
+
+            // GRNs
+            const grnBody = document.getElementById('br-tbody-grns');
+            if (grnBody) {
+                const rows = d.grns || [];
+                grnBody.innerHTML = rows.length ? rows.map(g => `
+                    <tr>
+                        <td><strong>${g.grn_number}</strong></td>
+                        <td><small>${String(g.received_date || '').slice(0, 16)}</small></td>
+                        <td>${g.supplier_name}</td>
+                        <td><code>${g.invoice_number || '-'}</code></td>
+                        <td>${parseFloat(g.total_qty || 0).toFixed(1)}</td>
+                        <td><strong>$${parseFloat(g.total_value || 0).toFixed(2)}</strong></td>
+                        <td>${g.received_by}</td>
+                    </tr>
+                `).join('') : '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">No GRN receiving records for this branch yet.</td></tr>';
+            }
+
+            // Inventory
+            const invBody = document.getElementById('br-tbody-inventory');
+            if (invBody) {
+                const rows = d.inventory || [];
+                invBody.innerHTML = rows.length ? rows.map(i => `
+                    <tr>
+                        <td><strong>${i.product_name}</strong><br><small class="text-muted">${i.sku}</small></td>
+                        <td>${i.category_name}</td>
+                        <td><span class="badge-tag shelf">${parseFloat(i.shelf_qty || 0).toFixed(1)}</span></td>
+                        <td><span class="badge-tag backroom">${parseFloat(i.backroom_qty || 0).toFixed(1)}</span></td>
+                        <td><strong>${parseFloat(i.total_qty || 0).toFixed(1)} ${i.uom}</strong></td>
+                        <td><strong>$${parseFloat(i.cost_value || 0).toFixed(2)}</strong></td>
+                    </tr>
+                `).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No inventory records for this branch yet.</td></tr>';
+            }
+
+            // Movements
+            const movBody = document.getElementById('br-tbody-movements');
+            if (movBody) {
+                const rows = d.movements || [];
+                movBody.innerHTML = rows.length ? rows.map(m => {
+                    const chg = parseFloat(m.quantity_change || 0);
+                    return `
+                        <tr>
+                            <td><small>${String(m.created_at || '').slice(0, 16)}</small></td>
+                            <td><strong>${m.product_name}</strong><br><small class="text-muted">${m.sku}</small></td>
+                            <td><span class="badge-tag ${m.location_type === 'SHELF' ? 'shelf' : 'backroom'}">${m.location_type}</span></td>
+                            <td>${m.movement_type}</td>
+                            <td><code>${m.reference_id || '-'}</code></td>
+                            <td><span class="badge-tag ${chg >= 0 ? 'success' : 'critical'}">${chg >= 0 ? '+' : ''}${chg}</span></td>
+                            <td><strong>${m.quantity_after}</strong></td>
+                            <td>${m.user_name}</td>
+                        </tr>
+                    `;
+                }).join('') : '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">No stock movement records for this branch yet.</td></tr>';
+            }
+
+            // Staff
+            const staffBody = document.getElementById('br-tbody-staff');
+            if (staffBody) {
+                const rows = d.staff || [];
+                staffBody.innerHTML = rows.length ? rows.map(u => `
+                    <tr>
+                        <td><strong>${u.full_name}</strong></td>
+                        <td><code>@${u.username}</code></td>
+                        <td><span class="badge-tag info">${String(u.role_name || '').toUpperCase()}</span></td>
+                        <td>${u.email || '-'}</td>
+                        <td><span class="badge-tag ${u.is_active ? 'success' : 'critical'}">${u.is_active ? 'ACTIVE' : 'INACTIVE'}</span></td>
+                    </tr>
+                `).join('') : '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">No staff directly assigned to this branch.</td></tr>';
+            }
+        } catch (e) {
+            this.toast('Failed to load branch records: ' + e.message, 'danger');
+        }
+    },
+
+    switchBranchRecordTab(tab) {
+        document.querySelectorAll('[data-br-tab]').forEach(btn => {
+            btn.classList.toggle('sp-tab-active', btn.getAttribute('data-br-tab') === tab);
+        });
+        document.querySelectorAll('.br-tab-panel').forEach(p => {
+            p.style.display = p.id === `br-panel-${tab}` ? 'block' : 'none';
+        });
+    },
 
 
     async loadAuditView() {
