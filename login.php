@@ -102,11 +102,11 @@ if (Auth::check()) {
         <form id="login-form" onsubmit="handleLogin(event)" autocomplete="off">
             <div class="form-group">
                 <label for="username">Username</label>
-                <input type="text" id="username" class="form-control" placeholder="Enter username" required value="" autocomplete="off">
+                <input type="text" id="username" name="tc_user_input" class="form-control" placeholder="Enter username" required value="" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');">
             </div>
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" class="form-control" placeholder="Enter password" required value="" autocomplete="new-password">
+                <input type="password" id="password" name="tc_pass_input" class="form-control" placeholder="Enter password" required value="" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');">
             </div>
 
             <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:14px;margin-top:8px;">
@@ -138,6 +138,13 @@ if (Auth::check()) {
     </div>
 
     <script>
+        window.addEventListener('pageshow', () => {
+            const u = document.getElementById('username');
+            const p = document.getElementById('password');
+            if (u) u.value = '';
+            if (p) p.value = '';
+        });
+
         function fillRole(role) {
             document.getElementById('username').value = role;
             document.getElementById('password').value = 'password123';
