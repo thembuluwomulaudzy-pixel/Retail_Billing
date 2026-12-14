@@ -27,6 +27,10 @@
         visibility: visible !important;
     }
 
+    body:not(.printing-report) #printable-receipt {
+        display: block !important;
+    }
+
     #printable-receipt {
         position: absolute;
         left: 0;
@@ -102,6 +106,10 @@
     body.printing-report #printable-report,
     body.printing-report #printable-report * {
         visibility: visible !important;
+    }
+
+    body.printing-report #printable-report {
+        display: block !important;
     }
 
     #printable-report {

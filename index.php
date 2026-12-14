@@ -16,8 +16,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TC Limited - Grocery Store Inventory Management System</title>
     <!-- Modern Enterprise Styles -->
-    <link rel="stylesheet" href="assets/css/style.css?v=20261201">
-    <link rel="stylesheet" href="assets/css/print.css?v=20261201" media="print">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261214b">
+    <link rel="stylesheet" href="assets/css/print.css?v=20261214b" media="print">
     <!-- Chart.js CDN with safe fallback -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Mobile Camera QR & Barcode Scanner -->
