@@ -238,13 +238,11 @@ const TC_App = {
                             <div style="display:flex;align-items:center;gap:10px;">
                                 ${thumb}
                                 <div>
-                                    <strong>${p.name}</strong><br><small class="text-muted">${p.sku} | ${p.barcode}</small>
+                                    <strong>${p.name}</strong><br><small class="text-muted">${p.barcode}</small>
                                 </div>
                             </div>
                         </td>
                         <td>${p.category_name}</td>
-                        <td><span class="badge-tag shelf">${p.br1_shelf}</span> / <span class="badge-tag backroom">${p.br1_backroom}</span> (<strong>${p.br1_total}</strong>)</td>
-                        <td><span class="badge-tag shelf">${p.br2_shelf}</span> / <span class="badge-tag backroom">${p.br2_backroom}</span> (<strong>${p.br2_total}</strong>)</td>
                         <td><strong>${p.company_total}</strong> ${p.uom}</td>
                         <td>
                             ${parseFloat(p.company_total) <= parseInt(p.reorder_point) 
@@ -369,7 +367,7 @@ const TC_App = {
                 const pSel = document.getElementById('add-stock-product');
                 if (pSel) {
                     pSel.innerHTML = this._addStockProducts.map(p =>
-                        `<option value="${p.id}" data-cost="${p.cost_price}" data-image="${(p.image_url || '').replace(/"/g, '&quot;')}">${p.name} (${p.sku}) - Cur: ${p.total_stock} ${p.uom}</option>`
+                        `<option value="${p.id}" data-cost="${p.cost_price}" data-image="${(p.image_url || '').replace(/"/g, '&quot;')}">${p.name} - Cur: ${p.total_stock} ${p.uom}</option>`
                     ).join('');
                     if (preselectProductId) {
                         pSel.value = String(preselectProductId);
@@ -529,10 +527,11 @@ const TC_App = {
         const errEl = document.getElementById('new-prod-error');
         errEl.style.display = 'none';
 
+        const skuInput = document.getElementById('new-prod-sku');
         const payload = {
             name: document.getElementById('new-prod-name').value.trim(),
             category_id: parseInt(document.getElementById('new-prod-category').value || 0),
-            sku: document.getElementById('new-prod-sku').value.trim(),
+            sku: skuInput ? skuInput.value.trim() : '',
             barcode: document.getElementById('new-prod-barcode').value.trim(),
             uom: document.getElementById('new-prod-uom').value,
             cost_price: parseFloat(document.getElementById('new-prod-cost').value || 0),

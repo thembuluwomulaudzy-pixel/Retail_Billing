@@ -294,6 +294,9 @@ if ($action === 'add_new_product_stock') {
     $sku = strtoupper(trim($data['sku'] ?? ''));
     $barcode = trim($data['barcode'] ?? '');
     $name = trim($data['name'] ?? '');
+    if (!$sku) {
+        $sku = 'SKU-' . strtoupper(substr(uniqid(), -6));
+    }
     $uom = trim($data['uom'] ?? 'unit') ?: 'unit';
     $isPerish = !empty($data['is_perishable']) ? 'true' : 'false';
     $costPrice = (float)($data['cost_price'] ?? 0);
@@ -312,8 +315,8 @@ if ($action === 'add_new_product_stock') {
     $currentUser = Auth::user();
     $userId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
 
-    if (!$categoryId || !$sku || !$barcode || !$name) {
-        Auth::jsonError('Category, SKU, Barcode, and Product Name are required.');
+    if (!$categoryId || !$barcode || !$name) {
+        Auth::jsonError('Category, Barcode, and Product Name are required.');
     }
     if ($sellingPrice <= 0) {
         Auth::jsonError('Selling price must be greater than 0.');

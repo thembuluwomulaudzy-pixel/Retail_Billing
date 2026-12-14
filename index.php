@@ -264,10 +264,8 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <table class="data-table" id="table-stock-matrix">
                                 <thead>
                                     <tr>
-                                        <th>Product / SKU</th>
+                                        <th>Product</th>
                                         <th>Category</th>
-                                        <th>TC Central (Shelf / Backroom)</th>
-                                        <th>TC Westgate (Shelf / Backroom)</th>
                                         <th>Company Total</th>
                                         <th>Stock Status</th>
                                         <th>Actions</th>
@@ -1415,11 +1413,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                         </div>
                     </div>
 
-                    <div class="form-grid-3">
-                        <div class="form-group">
-                            <label>SKU *</label>
-                            <input type="text" id="new-prod-sku" class="form-control" placeholder="e.g. PANT-HNY-500" required>
-                        </div>
+                    <div class="form-grid-2">
                         <div class="form-group">
                             <label>Barcode *</label>
                             <input type="text" id="new-prod-barcode" class="form-control" placeholder="e.g. 8905001099" required>
@@ -1512,6 +1506,6 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/pos.js?v=20261208b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261210"></script>
+    <script src="assets/js/app.js?v=20261214"></script>
 </body>
 </html>
