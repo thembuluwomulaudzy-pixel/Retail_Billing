@@ -359,8 +359,13 @@ const TC_POS = {
             </div>
         `;
 
-        // Trigger browser print
-        setTimeout(() => window.print(), 300);
+        // Trigger browser print and clear receipt markup afterward so it never shows on screen
+        setTimeout(() => {
+            window.print();
+            setTimeout(() => {
+                printable.innerHTML = '';
+            }, 1000);
+        }, 300);
     }
 };
 

@@ -957,9 +957,9 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <div class="toast-container" id="toast-container"></div>
 
     <!-- Printable Thermal Receipt (Hidden on screen, visible during window.print()) -->
-    <div id="printable-receipt" class="print-only"></div>
+    <div id="printable-receipt" class="print-only" style="display:none;"></div>
     <!-- Printable Executive Report (Hidden on screen, visible during window.print() report mode) -->
-    <div id="printable-report" class="print-only"></div>
+    <div id="printable-report" class="print-only" style="display:none;"></div>
 
     <!-- ===================================================================
          MODALS
@@ -1503,7 +1503,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/firebase-sync.js"></script>
     <script src="assets/js/scanner.js?v=20261210"></script>
     <script src="assets/js/charts.js"></script>
-    <script src="assets/js/pos.js?v=20261208b"></script>
+    <script src="assets/js/pos.js?v=20261214b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
     <script src="assets/js/app.js?v=20261214"></script>
