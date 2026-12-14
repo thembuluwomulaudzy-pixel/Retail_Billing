@@ -90,9 +90,12 @@ const TC_POS = {
 
             html += `
                 <div class="product-tile ${isOutOfStock ? 'out-of-stock' : ''}" onclick="TC_POS.addToCart(${p.id})">
-                    <div>
-                        <div class="tile-title">${p.name}</div>
-                        <div class="tile-sku">${p.sku}</div>
+                    <div style="display:flex;align-items:flex-start;gap:8px;">
+                        ${p.image_url ? `<img src="${p.image_url}" alt="${p.name.replace(/"/g, '&quot;')}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;">` : ''}
+                        <div style="min-width:0;">
+                            <div class="tile-title">${p.name}</div>
+                            <div class="tile-sku">${p.barcode || p.sku}</div>
+                        </div>
                     </div>
                     <div class="tile-footer">
                         <div class="tile-price">$${price}</div>
@@ -184,11 +187,14 @@ const TC_POS = {
         if (this.cart.length === 0) {
             container.innerHTML = `
                 <div style="text-align: center; padding: 50px 20px; color: var(--text-muted);">
-                    <div style="font-size: 36px; margin-bottom: 8px;">🛒</div>
+                    <div style="display:inline-flex;width:52px;height:52px;border-radius:50%;background:var(--primary-light);color:var(--primary-dark);align-items:center;justify-content:center;margin-bottom:10px;">
+                        <i data-lucide="shopping-cart" style="width:24px;height:24px;"></i>
+                    </div>
                     <div style="font-weight: 600;">Cart is empty</div>
                     <div style="font-size: 12px; margin-top: 4px;">Scan barcode or click items to add</div>
                 </div>
             `;
+            if (window.lucide) lucide.createIcons();
             this.updateSummary(0, 0, 0, 0);
             return;
         }

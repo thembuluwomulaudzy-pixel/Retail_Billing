@@ -15,9 +15,14 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TC Limited - Grocery Store Inventory Management System</title>
-    <!-- Modern Enterprise Styles -->
-    <link rel="stylesheet" href="assets/css/style.css?v=20261214b">
+    <!-- Modern Enterprise Styles & Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261214c">
     <link rel="stylesheet" href="assets/css/print.css?v=20261214b" media="print">
+    <!-- Lucide Enterprise Vector Icons -->
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <!-- Chart.js CDN with safe fallback -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Mobile Camera QR & Barcode Scanner -->
@@ -37,34 +42,38 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
         <div class="brand">
-            <div class="brand-icon">🛒</div>
+            <div class="brand-icon"><i data-lucide="shopping-bag"></i></div>
             <div class="brand-text">
                 <h1>TC LIMITED</h1>
                 <span>Grocery Inventory</span>
             </div>
-            <button type="button" class="sidebar-close-btn" onclick="TC_App.closeMobileMenu()" aria-label="Close Menu">✕</button>
+            <button type="button" class="sidebar-close-btn" onclick="TC_App.closeMobileMenu()" aria-label="Close Menu"><i data-lucide="x"></i></button>
         </div>
 
         <ul class="nav-menu">
             <li class="nav-header">Core Operations</li>
             <li class="nav-item">
                 <a class="nav-link active" data-view="dashboard">
-                    <span>📊 Dashboard</span>
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Dashboard</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a class="nav-link" data-view="stock">
-                    <span>📦 Stock Matrix</span>
+                    <i data-lucide="boxes"></i>
+                    <span>Stock Matrix</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a class="nav-link" data-view="pos">
-                    <span>💳 Cashier POS</span>
+                    <i data-lucide="credit-card"></i>
+                    <span>Cashier POS</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a class="nav-link" data-view="expiry">
-                    <span>🍎 Perishables & FEFO</span>
+                    <i data-lucide="calendar-clock"></i>
+                    <span>Perishables &amp; FEFO</span>
                     <span class="badge" id="badge-expiry-count" style="display:none;">0</span>
                 </a>
             </li>
@@ -72,51 +81,60 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
             <li class="nav-header" data-role-min="storekeeper">Inventory Control</li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="purchasing">
-                    <span>📑 Purchasing & Auto PO</span>
+                    <i data-lucide="clipboard-list"></i>
+                    <span>Purchasing &amp; Auto PO</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="storekeeper">
                 <a class="nav-link" data-view="grn">
-                    <span>📥 Goods Received (GRN)</span>
+                    <i data-lucide="package-check"></i>
+                    <span>Goods Received (GRN)</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="storekeeper">
                 <a class="nav-link" data-view="stocktake">
-                    <span>🔍 Stocktakes & Variances</span>
+                    <i data-lucide="scan-search"></i>
+                    <span>Stocktakes &amp; Variances</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="transfers">
-                    <span>🔄 Branch Transfers</span>
+                    <i data-lucide="arrow-left-right"></i>
+                    <span>Branch Transfers</span>
                 </a>
             </li>
 
-            <li class="nav-header">Reports & Financials</li>
+            <li class="nav-header">Reports &amp; Financials</li>
             <li class="nav-item">
                 <a class="nav-link" data-view="sp-reports">
-                    <span>&#x1F9FE; Sales & Purchases</span>
-                    <span style="background:#16a34a;color:#fff;font-size:9px;padding:2px 7px;border-radius:9px;margin-left:4px;font-weight:700;">NEW</span>
+                    <i data-lucide="receipt-text"></i>
+                    <span>Sales &amp; Purchases</span>
+                    <span style="background:#16a34a;color:#fff;font-size:9px;padding:2px 7px;border-radius:9px;margin-left:auto;font-weight:700;">NEW</span>
                 </a>
             </li>
-            <li class="nav-header" data-role-min="manager">Intelligence & Admin</li>
+            <li class="nav-header" data-role-min="manager">Intelligence &amp; Admin</li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="reports">
-                    <span>📊 Reports & Exports</span>
+                    <i data-lucide="bar-chart-3"></i>
+                    <span>Reports &amp; Exports</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="branches">
-                    <span>🏢 Branch Monitor</span>
+                    <i data-lucide="building-2"></i>
+                    <span>Branch Monitor</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="manager">
                 <a class="nav-link" data-view="audit">
-                    <span>📜 Audit Trail</span>
+                    <i data-lucide="history"></i>
+                    <span>Audit Trail</span>
                 </a>
             </li>
             <li class="nav-item" data-role-min="admin">
                 <a class="nav-link" data-view="users">
-                    <span>👥 Staff & Roles</span>
+                    <i data-lucide="users"></i>
+                    <span>Staff &amp; Roles</span>
                 </a>
             </li>
         </ul>
@@ -129,7 +147,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="user-role" id="user-role-badge">Role</div>
                 </div>
             </div>
-            <button type="button" class="btn btn-danger btn-sm" title="Logout" onclick="TC_App.logout()">🚪 Logout</button>
+            <button type="button" class="btn btn-danger btn-sm" title="Logout" onclick="TC_App.logout()"><i data-lucide="log-out"></i> Logout</button>
         </div>
     </aside>
 
@@ -138,26 +156,27 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
         <!-- Topbar -->
         <header class="topbar">
             <div class="topbar-left">
-                <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" onclick="TC_App.toggleMobileMenu()" aria-label="Toggle Menu">☰</button>
+                <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" onclick="TC_App.toggleMobileMenu()" aria-label="Toggle Menu"><i data-lucide="menu"></i></button>
                 <h2 class="page-title" id="page-title-text">Executive Grocery Dashboard</h2>
                 <div class="branch-selector">
-                    <span>📍 Branch:</span>
+                    <i data-lucide="map-pin"></i>
+                    <span>Branch:</span>
                     <select id="branch-select"></select>
                 </div>
             </div>
 
             <div class="topbar-right">
                 <div class="live-indicator" id="live-status-badge">
-                    <span class="live-dot"></span> Firebase Real-Time
+                    <span class="live-dot"></span> Live Sync
                 </div>
                 <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)">
-                    📷 Scan QR / Barcode
+                    <i data-lucide="qr-code"></i> Scan QR / Barcode
                 </button>
                 <a href="test_suite.php" target="_blank" class="btn btn-secondary btn-sm">
-                    🧪 Automated Tests
+                    <i data-lucide="flask-conical"></i> System Tests
                 </a>
                 <button type="button" class="btn btn-danger btn-sm" onclick="TC_App.logout()">
-                    🚪 Logout
+                    <i data-lucide="log-out"></i> Logout
                 </button>
             </div>
         </header>
@@ -175,7 +194,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <div class="kpi-value" id="dash-val-cost">$0.00</div>
                             <div class="kpi-sub">Retail Valuation: <span id="dash-val-retail">$0.00</span></div>
                         </div>
-                        <div class="kpi-icon kpi-green">💰</div>
+                        <div class="kpi-icon kpi-green"><i data-lucide="wallet"></i></div>
                     </div>
 
                     <div class="kpi-card">
@@ -184,7 +203,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <div class="kpi-value" id="dash-low-stock">0</div>
                             <div class="kpi-sub">At or below reorder point</div>
                         </div>
-                        <div class="kpi-icon kpi-amber">⚠️</div>
+                        <div class="kpi-icon kpi-amber"><i data-lucide="alert-triangle"></i></div>
                     </div>
 
                     <div class="kpi-card">
@@ -193,16 +212,16 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <div class="kpi-value" id="dash-expiring">0</div>
                             <div class="kpi-sub">Suggested markdowns available</div>
                         </div>
-                        <div class="kpi-icon kpi-red">⏰</div>
+                        <div class="kpi-icon kpi-red"><i data-lucide="timer"></i></div>
                     </div>
 
                     <div class="kpi-card">
                         <div class="kpi-info">
-                            <h3>Wastage & Spoilage (MTD)</h3>
+                            <h3>Wastage &amp; Spoilage (MTD)</h3>
                             <div class="kpi-value" id="dash-wastage">$0.00</div>
-                            <div class="kpi-sub">Recorded damage & expired</div>
+                            <div class="kpi-sub">Recorded damage &amp; expired</div>
                         </div>
-                        <div class="kpi-icon kpi-purple">🗑️</div>
+                        <div class="kpi-icon kpi-purple"><i data-lucide="trash-2"></i></div>
                     </div>
 
                     <div class="kpi-card">
@@ -211,7 +230,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <div class="kpi-value" id="dash-today-sales">$0.00</div>
                             <div class="kpi-sub"><span id="dash-today-trans">0</span> completed receipts</div>
                         </div>
-                        <div class="kpi-icon kpi-blue">💳</div>
+                        <div class="kpi-icon kpi-blue"><i data-lucide="receipt"></i></div>
                     </div>
                 </div>
 
@@ -219,7 +238,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                 <div class="dashboard-grid">
                     <div class="card">
                         <div class="card-header">
-                            <span class="card-title">📦 Inventory Valuation by Category</span>
+                            <span class="card-title"><i data-lucide="pie-chart"></i> Inventory Valuation by Category</span>
                         </div>
                         <div class="card-body" style="height:280px;position:relative;">
                             <canvas id="chart-categories"></canvas>
@@ -228,20 +247,20 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
 
                     <div class="card">
                         <div class="card-header">
-                            <span class="card-title">⚡ Quick Core Actions</span>
+                            <span class="card-title"><i data-lucide="zap"></i> Quick Core Actions</span>
                         </div>
                         <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
                             <button class="btn btn-primary" onclick="TC_App.navigateTo('pos')">
-                                🛒 Open Cashier POS Terminal
+                                <i data-lucide="shopping-cart"></i> Open Cashier POS Terminal
                             </button>
                             <button class="btn btn-warning" onclick="TC_App.triggerAutoPO()">
-                                ⚡ Run 1-Click Auto PO Engine
+                                <i data-lucide="sparkles"></i> Run 1-Click Auto PO Engine
                             </button>
                             <button class="btn btn-secondary" onclick="TC_App.openNewGRNModal()">
-                                📥 Record Inbound GRN Delivery
+                                <i data-lucide="package-plus"></i> Record Inbound GRN Delivery
                             </button>
                             <button class="btn btn-secondary" onclick="TC_App.navigateTo('expiry')">
-                                🍎 Review Expiring & Markdowns
+                                <i data-lucide="calendar-clock"></i> Review Expiring &amp; Markdowns
                             </button>
                         </div>
                     </div>
@@ -252,11 +271,11 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
             <section id="view-stock" class="view-panel" style="display:none;">
                 <div class="card">
                     <div class="card-header">
-                        <span class="card-title">🏢 Multi-Branch Real-Time Inventory Matrix</span>
+                        <span class="card-title"><i data-lucide="boxes"></i> Multi-Branch Real-Time Inventory Matrix</span>
                         <div class="toolbar-right">
-                            <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)">📷 Scan Stock QR</button>
-                            <button class="btn btn-primary btn-sm" data-role-min="manager" onclick="TC_App.openAddStockModal()">+ Add New Stock</button>
-                            <button class="btn btn-secondary btn-sm" onclick="TC_App.loadStockView()">🔄 Refresh Stock</button>
+                            <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)"><i data-lucide="qr-code"></i> Scan Stock QR</button>
+                            <button class="btn btn-primary btn-sm" data-role-min="manager" onclick="TC_App.openAddStockModal()"><i data-lucide="plus"></i> Add New Stock</button>
+                            <button class="btn btn-secondary btn-sm" onclick="TC_App.loadStockView()"><i data-lucide="refresh-cw"></i> Refresh Stock</button>
                         </div>
                     </div>
                     <div class="card-body">
@@ -285,11 +304,11 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="pos-catalog-panel">
                         <div class="pos-search-bar">
                             <div class="search-input-wrap" style="flex:1;">
-                                <span class="search-icon">🔍</span>
+                                <span class="search-icon"><i data-lucide="search"></i></span>
                                 <input type="text" class="scanner-input" placeholder="Scan barcode or type name..." oninput="TC_POS.searchProducts(this.value)">
                             </div>
                             <button class="btn btn-secondary btn-sm" onclick="BarcodeScanner.openSimModal(true)">
-                                📷 Scan QR
+                                <i data-lucide="qr-code"></i> Scan QR
                             </button>
                         </div>
                         <div class="pos-categories-tabs" id="pos-categories"></div>
@@ -309,7 +328,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <div class="summary-line"><span>Sales Tax (VAT):</span><span id="pos-tax">$0.00</span></div>
                             <div class="summary-line total"><span>Total Payable:</span><span id="pos-grand-total">$0.00</span></div>
                             <button class="pos-checkout-btn" onclick="TC_POS.openCheckoutModal()">
-                                💳 Proceed to Tender / Pay
+                                <i data-lucide="credit-card"></i> Proceed to Tender / Pay
                             </button>
                         </div>
                     </div>
@@ -1509,9 +1528,9 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/firebase-sync.js"></script>
     <script src="assets/js/scanner.js?v=20261214c"></script>
     <script src="assets/js/charts.js"></script>
-    <script src="assets/js/pos.js?v=20261214b"></script>
+    <script src="assets/js/pos.js?v=20261214e"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261214d"></script>
+    <script src="assets/js/app.js?v=20261214e"></script>
 </body>
 </html>

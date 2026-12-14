@@ -10,6 +10,7 @@ const TC_App = {
 
     async init() {
         console.log('[TC_App] Initializing TC Limited Grocery Inventory System...');
+        if (window.lucide) lucide.createIcons();
         await this.checkAuth();
         await this.loadBranches();
         this.bindEvents();
@@ -231,7 +232,7 @@ const TC_App = {
                 tbody.innerHTML = json.data.map(p => {
                     const thumb = p.image_url
                         ? `<img src="${p.image_url}" alt="${p.name.replace(/"/g, '&quot;')}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;">`
-                        : `<div style="width:38px;height:38px;border-radius:6px;background:var(--primary-light);border:1px solid var(--primary-border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">📦</div>`;
+                        : `<div style="width:38px;height:38px;border-radius:6px;background:var(--primary-light);border:1px solid var(--primary-border);color:var(--primary-dark);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="package"></i></div>`;
                     return `
                     <tr>
                         <td>
@@ -257,6 +258,7 @@ const TC_App = {
                     </tr>
                 `;
                 }).join('');
+                if (window.lucide) lucide.createIcons();
             }
         } catch (e) {
             this.toast('Error loading stock matrix: ' + e.message, 'danger');
@@ -293,6 +295,7 @@ const TC_App = {
                         </tr>
                     `;
                 }).join('');
+                if (window.lucide) lucide.createIcons();
             }
         } catch (e) {
             this.toast('Failed to load batches: ' + e.message, 'danger');
@@ -694,6 +697,7 @@ const TC_App = {
                         </tr>
                     `;
                 }).join('');
+                if (window.lucide) lucide.createIcons();
             }
         } catch (e) {
             this.toast('Failed to load expiry alerts: ' + e.message, 'danger');
@@ -1022,6 +1026,7 @@ const TC_App = {
                         </tr>
                     `;
                 }).join('');
+                if (window.lucide) lucide.createIcons();
             }
         } catch (e) {
             this.toast('Failed to load variance report: ' + e.message, 'danger');
@@ -1196,6 +1201,7 @@ const TC_App = {
                         </tr>
                     `;
                 }).join('');
+                if (window.lucide) lucide.createIcons();
             }
 
             if (branches.length > 0 && !this._selectedMonitorBranchId) {

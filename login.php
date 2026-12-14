@@ -11,7 +11,11 @@ if (Auth::check()) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TC Limited - Grocery Inventory Login</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261214c">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <style>
         .login-page {
             min-height: 100vh;
@@ -92,7 +96,7 @@ if (Auth::check()) {
 <body class="login-page">
     <div class="login-card">
         <div class="login-brand">
-            <div class="brand-icon">🛒</div>
+            <div class="brand-icon"><i data-lucide="shopping-bag"></i></div>
             <div>
                 <h1 style="font-size:22px;font-weight:900;color:var(--primary-darker);letter-spacing:-0.5px;">TC LIMITED</h1>
                 <span style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:1px;text-transform:uppercase;">Grocery Inventory Portal</span>
@@ -120,16 +124,16 @@ if (Auth::check()) {
             </div>
             <div class="login-presets-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <button type="button" class="role-preset-btn" onclick="fillRole('admin')">
-                    👑 <strong>Admin</strong><br><small style="color:var(--text-muted);">All modules & config</small>
+                    <i data-lucide="shield-check" style="width:14px;height:14px;"></i> <strong>Admin</strong><br><small style="color:var(--text-muted);">All modules &amp; config</small>
                 </button>
                 <button type="button" class="role-preset-btn" onclick="fillRole('manager')">
-                    📊 <strong>Store Manager</strong><br><small style="color:var(--text-muted);">Purchasing & Audits</small>
+                    <i data-lucide="bar-chart-3" style="width:14px;height:14px;"></i> <strong>Store Manager</strong><br><small style="color:var(--text-muted);">Purchasing &amp; Audits</small>
                 </button>
                 <button type="button" class="role-preset-btn" onclick="fillRole('storekeeper')">
-                    📦 <strong>Storekeeper</strong><br><small style="color:var(--text-muted);">GRN & Stocktake</small>
+                    <i data-lucide="package" style="width:14px;height:14px;"></i> <strong>Storekeeper</strong><br><small style="color:var(--text-muted);">GRN &amp; Stocktake</small>
                 </button>
                 <button type="button" class="role-preset-btn" onclick="fillRole('cashier')">
-                    💳 <strong>Cashier</strong><br><small style="color:var(--text-muted);">POS Sales & Returns</small>
+                    <i data-lucide="credit-card" style="width:14px;height:14px;"></i> <strong>Cashier</strong><br><small style="color:var(--text-muted);">POS Sales &amp; Returns</small>
                 </button>
             </div>
         </div>
@@ -138,6 +142,9 @@ if (Auth::check()) {
     </div>
 
     <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+        });
         window.addEventListener('pageshow', () => {
             const u = document.getElementById('username');
             const p = document.getElementById('password');
