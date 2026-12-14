@@ -406,6 +406,36 @@ const TC_App = {
         BarcodeScanner.openSimModal(true);
     },
 
+    scanIntoAddStock() {
+        if (!window.BarcodeScanner) return;
+        BarcodeScanner.setHandler(async (code) => {
+            BarcodeScanner.setHandler(null);
+            await this.handleStockMatrixQrScan(code);
+        });
+        BarcodeScanner.openSimModal(true);
+    },
+
+    async handleStockMatrixQrScan(code) {
+        try {
+            const res = await fetch(`api/products.php?action=lookup&code=${encodeURIComponent(code)}&branch_id=${this.currentBranchId}`);
+            const json = await res.json();
+            if (json.success && json.data) {
+                const p = json.data;
+                await this.openAddStockModal(p.id, 'existing');
+                this.toast(`Matched "${p.name}" — enter quantity to add stock.`, 'success');
+                const qtyEl = document.getElementById('add-stock-qty');
+                if (qtyEl) qtyEl.focus();
+            } else {
+                await this.openAddStockModal(null, 'new', code);
+                this.toast(`New QR/barcode (${code}) — enter product details & initial stock.`, 'info');
+                const nameEl = document.getElementById('new-prod-name');
+                if (nameEl) nameEl.focus();
+            }
+        } catch (e) {
+            this.toast('QR scan lookup failed: ' + e.message, 'danger');
+        }
+    },
+
     closeAddStockModal() {
         const modal = document.getElementById('modal-add-stock');
         if (modal) modal.classList.remove('active');
@@ -1465,6 +1495,10 @@ const TC_App = {
 
     // Global Barcode Scan routing
     handleGlobalBarcodeScan(barcode) {
+        if (this.currentView === 'stock' && this.hasMinRole('manager')) {
+            this.handleStockMatrixQrScan(barcode);
+            return;
+        }
         this.toast(`Global scan detected: ${barcode}`, 'info');
         // If not in POS, open stock check modal
         this.openStockCheckModal(barcode);

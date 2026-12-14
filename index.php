@@ -1341,7 +1341,10 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="form-grid-2">
                         <div class="form-group">
                             <label>Product *</label>
-                            <select id="add-stock-product" class="form-control" required onchange="TC_App.onAddStockProductChange()"></select>
+                            <div style="display:flex;gap:8px;">
+                                <select id="add-stock-product" class="form-control" required onchange="TC_App.onAddStockProductChange()" style="flex:1;"></select>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="TC_App.scanIntoAddStock()" title="Scan Product QR or Barcode">📷 Scan QR</button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label>Target Branch *</label>
@@ -1509,6 +1512,6 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/pos.js?v=20261214b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261214c"></script>
+    <script src="assets/js/app.js?v=20261214d"></script>
 </body>
 </html>
