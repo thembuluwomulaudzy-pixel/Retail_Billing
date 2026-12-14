@@ -291,9 +291,15 @@ const TC_POS = {
         try {
             const res = await fetch('api/pos.php?action=checkout', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
+            if (res.status === 401) {
+                window.TC_App.toast('Your session expired. Redirecting to login...', 'warning');
+                setTimeout(() => { window.location.href = 'login.php'; }, 1200);
+                return;
+            }
             const json = await res.json();
             if (json.success) {
                 this.closeCheckoutModal();

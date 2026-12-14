@@ -13,7 +13,8 @@ if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }
 
-define('AUTH_SECRET', getenv('AUTH_SECRET') ?: getenv('VERCEL_GIT_COMMIT_SHA') ?: 'tc_grocery_super_secret_auth_key_2026');
+// Keep secret stable across Vercel deployments (do NOT use VERCEL_GIT_COMMIT_SHA which rotates every push)
+define('AUTH_SECRET', getenv('AUTH_SECRET') ?: hash('sha256', (getenv('POSTGRES_URL') ?: getenv('DATABASE_URL') ?: 'tc_grocery_super_secret_auth_key_2026') . '_tc_auth_v1'));
 
 class Auth {
     public const ROLE_ADMIN = 'admin';
@@ -84,7 +85,9 @@ class Auth {
         $signature = hash_hmac('sha256', $json, AUTH_SECRET);
         $token = base64_encode($json) . '.' . $signature;
 
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+            || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
         setcookie('tc_session_token', $token, [
             'expires' => time() + (86400 * 7),
             'path' => '/',
