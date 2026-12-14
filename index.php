@@ -1416,7 +1416,10 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                     <div class="form-grid-2">
                         <div class="form-group">
                             <label>Barcode *</label>
-                            <input type="text" id="new-prod-barcode" class="form-control" placeholder="e.g. 8905001099" required>
+                            <div style="display:flex;gap:8px;">
+                                <input type="text" id="new-prod-barcode" class="form-control scanner-input" placeholder="Scan or type e.g. 8905001099" required onkeydown="if(event.key==='Enter'){event.preventDefault();}" style="flex:1;">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="TC_App.scanIntoNewProductBarcode()" title="Scan Barcode or QR with Camera">📷 Scan</button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label>Unit of Measure (UOM)</label>
@@ -1501,11 +1504,11 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
 
     <!-- Scripts -->
     <script src="assets/js/firebase-sync.js"></script>
-    <script src="assets/js/scanner.js?v=20261210"></script>
+    <script src="assets/js/scanner.js?v=20261214c"></script>
     <script src="assets/js/charts.js"></script>
     <script src="assets/js/pos.js?v=20261214b"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261214"></script>
+    <script src="assets/js/app.js?v=20261214c"></script>
 </body>
 </html>

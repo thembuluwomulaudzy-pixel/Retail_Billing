@@ -325,7 +325,7 @@ const TC_App = {
     },
 
     // 4b. Manager Add New Stock Modal (Existing Product or New Product + Stock)
-    async openAddStockModal(preselectProductId = null) {
+    async openAddStockModal(preselectProductId = null, initialTab = 'existing', prefillBarcode = '') {
         if (!this.hasMinRole('manager')) {
             this.toast('Only Managers and Admins can add new stock.', 'warning');
             return;
@@ -337,7 +337,11 @@ const TC_App = {
         document.getElementById('new-prod-error').style.display = 'none';
         this.clearStockImage('existing');
         this.clearStockImage('new');
-        this.switchAddStockTab('existing');
+        this.switchAddStockTab(initialTab === 'new' ? 'new' : 'existing');
+        if (prefillBarcode) {
+            const bcEl = document.getElementById('new-prod-barcode');
+            if (bcEl) bcEl.value = prefillBarcode;
+        }
         modal.classList.add('active');
 
         // Populate branch dropdowns
@@ -387,6 +391,19 @@ const TC_App = {
         } catch (e) {
             this.toast('Failed to load products/categories: ' + e.message, 'danger');
         }
+    },
+
+    scanIntoNewProductBarcode() {
+        if (!window.BarcodeScanner) return;
+        BarcodeScanner.setHandler((code) => {
+            const bcEl = document.getElementById('new-prod-barcode');
+            if (bcEl) bcEl.value = code;
+            BarcodeScanner.setHandler(null);
+            this.toast(`Scanned barcode: ${code}`, 'success');
+            const nameEl = document.getElementById('new-prod-name');
+            if (nameEl && !nameEl.value.trim()) nameEl.focus();
+        });
+        BarcodeScanner.openSimModal(true);
     },
 
     closeAddStockModal() {
@@ -1459,7 +1476,10 @@ const TC_App = {
             const json = await res.json();
             if (json.success && json.data) {
                 const p = json.data;
-                alert(`BARCODE LOOKUP:\nProduct: ${p.name}\nSKU: ${p.sku}\nSelling Price: $${parseFloat(p.selling_price).toFixed(2)}\nShelf Stock: ${p.shelf_stock} ${p.uom}\nBackroom Stock: ${p.backroom_stock} ${p.uom}\nTotal Available: ${p.total_stock} ${p.uom}`);
+                alert(`BARCODE LOOKUP:\nProduct: ${p.name}\nSelling Price: $${parseFloat(p.selling_price).toFixed(2)}\nShelf Stock: ${p.shelf_stock} ${p.uom}\nBackroom Stock: ${p.backroom_stock} ${p.uom}\nTotal Available: ${p.total_stock} ${p.uom}`);
+            } else if (this.hasMinRole('manager')) {
+                this.toast(`Barcode ${barcode} not found — opening Add New Product form.`, 'info');
+                this.openAddStockModal(null, 'new', barcode);
             } else {
                 this.toast('Product not found for barcode: ' + barcode, 'warning');
             }

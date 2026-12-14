@@ -242,6 +242,7 @@ const BarcodeScanner = {
     closeSimModal() {
         this.stopCamera();
         this.setStatus('');
+        this.callback = null;
         const modal = document.getElementById('modal-scanner-sim');
         if (modal) modal.classList.remove('active');
     },
