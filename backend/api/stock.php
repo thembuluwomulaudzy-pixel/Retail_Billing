@@ -430,7 +430,7 @@ if ($action === 'delete_stock') {
             FROM inventory i
             LEFT JOIN product_batches pb ON i.batch_id = pb.id
             WHERE i.product_id = ? AND i.quantity > 0
-            FOR UPDATE
+            FOR UPDATE OF i
         ");
         $invStmt->execute([(float)$product['cost_price'], $productId]);
         $invRows = $invStmt->fetchAll();
