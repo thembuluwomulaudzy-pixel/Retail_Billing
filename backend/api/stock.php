@@ -401,6 +401,82 @@ if ($action === 'add_new_product_stock') {
     }
 }
 
+// 3d. Delete Stock / Archive Product from Stock Matrix (Managers & Admins)
+if ($action === 'delete_stock') {
+    Auth::requireRole(Auth::ROLE_ADMIN, Auth::ROLE_MANAGER);
+    $data = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+
+    $productId = (int)($data['product_id'] ?? $_GET['product_id'] ?? 0);
+    $currentUser = Auth::user();
+    $userId = !empty($currentUser['id']) ? (int)$currentUser['id'] : null;
+
+    if (!$productId) {
+        Auth::jsonError('Product ID is required.');
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pStmt = $pdo->prepare("SELECT id, name, cost_price FROM products WHERE id = ? AND is_active = TRUE FOR UPDATE");
+        $pStmt->execute([$productId]);
+        $product = $pStmt->fetch();
+        if (!$product) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            Auth::jsonError('Product not found or already deleted.', 404);
+        }
+
+        // Log audit movement for any remaining stock before clearing inventory
+        $invStmt = $pdo->prepare("
+            SELECT i.branch_id, i.batch_id, i.location_type, i.quantity, COALESCE(pb.unit_cost, ?) as unit_cost
+            FROM inventory i
+            LEFT JOIN product_batches pb ON i.batch_id = pb.id
+            WHERE i.product_id = ? AND i.quantity > 0
+            FOR UPDATE
+        ");
+        $invStmt->execute([(float)$product['cost_price'], $productId]);
+        $invRows = $invStmt->fetchAll();
+
+        foreach ($invRows as $row) {
+            $qty = (float)$row['quantity'];
+            Database::logStockMovement(
+                $pdo,
+                (int)$row['branch_id'],
+                $productId,
+                (int)$row['batch_id'],
+                $row['location_type'],
+                'STOCK_DELETE',
+                'MATRIX-DEL',
+                $qty,
+                -$qty,
+                0,
+                (float)$row['unit_cost'],
+                $userId,
+                "Stock deleted from Stock Matrix for {$product['name']}"
+            );
+        }
+
+        // Clear inventory rows and deactivate product so historical sales/GRN foreign keys stay intact
+        $delInv = $pdo->prepare("DELETE FROM inventory WHERE product_id = ?");
+        $delInv->execute([$productId]);
+
+        $archProd = $pdo->prepare("UPDATE products SET is_active = FALSE WHERE id = ?");
+        $archProd->execute([$productId]);
+
+        $pdo->commit();
+
+        FirebaseService::broadcast('STOCK_UPDATE', [
+            'action' => 'STOCK_DELETE',
+            'product_id' => $productId
+        ]);
+
+        Auth::jsonSuccess(['product_id' => $productId], "Deleted '{$product['name']}' from Stock Matrix.");
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try { $pdo->rollBack(); } catch (Throwable $ignored) {}
+        }
+        Auth::jsonError('Failed to delete stock: ' . $e->getMessage());
+    }
+}
+
 // 4. Default: Real-time stock summary for active branch
 $branchId = (int)($_GET['branch_id'] ?? $_SESSION['branch_id'] ?? 1);
 $categoryId = !empty($_GET['category_id']) ? (int)$_GET['category_id'] : null;

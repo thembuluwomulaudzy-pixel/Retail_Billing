@@ -254,6 +254,7 @@ const TC_App = {
                             <button class="btn btn-secondary btn-sm" onclick="TC_App.openBatchesModal(${p.product_id}, '${p.name.replace(/'/g, "\\'")}')">Batches</button>
                             <button class="btn btn-primary btn-sm" onclick="TC_App.openReplenishModal(${p.product_id}, '${p.name.replace(/'/g, "\\'")}')">Replenish Shelf</button>
                             ${this.hasMinRole('manager') ? `<button class="btn btn-accent btn-sm" onclick="TC_App.openAddStockModal(${p.product_id})">+ Add Stock</button>` : ''}
+                            ${this.hasMinRole('manager') ? `<button class="btn btn-danger btn-sm" onclick="TC_App.deleteStockProduct(${p.product_id}, '${p.name.replace(/'/g, "\\'")}')"><i data-lucide="trash-2"></i> Delete</button>` : ''}
                         </td>
                     </tr>
                 `;
@@ -436,6 +437,33 @@ const TC_App = {
             }
         } catch (e) {
             this.toast('QR scan lookup failed: ' + e.message, 'danger');
+        }
+    },
+
+    async deleteStockProduct(productId, productName) {
+        if (!this.hasMinRole('manager')) {
+            this.toast('Only Admins and Managers can delete stock.', 'warning');
+            return;
+        }
+        if (!confirm(`Delete "${productName}" and remove its stock from the Stock Matrix?\n\nHistorical sales and audit logs will be preserved.`)) {
+            return;
+        }
+
+        try {
+            const res = await fetch('api/stock.php?action=delete_stock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_id: productId })
+            });
+            const json = await res.json();
+            if (json.success) {
+                this.toast(json.message, 'success');
+                this.loadStockView();
+            } else {
+                this.toast(json.error || 'Failed to delete stock.', 'danger');
+            }
+        } catch (e) {
+            this.toast('Delete stock error: ' + e.message, 'danger');
         }
     },
 
