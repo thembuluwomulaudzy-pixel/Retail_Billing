@@ -1539,6 +1539,6 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/pos.js?v=20261214e"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261217"></script>
+    <script src="assets/js/app.js?v=20261217b"></script>
 </body>
 </html>

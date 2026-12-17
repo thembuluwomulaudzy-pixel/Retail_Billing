@@ -244,7 +244,10 @@ const TC_App = {
                             </div>
                         </td>
                         <td>${p.category_name}</td>
-                        <td><strong>$${parseFloat(p.selling_price || 0).toFixed(2)}</strong></td>
+                        <td>
+                            <strong>$${parseFloat(p.selling_price || 0).toFixed(2)}</strong>
+                            ${this.hasMinRole('manager') ? `<button class="btn btn-secondary btn-sm" style="margin-left:6px;padding:2px 6px;" title="Edit Selling Price" onclick="TC_App.editSellingPrice(${p.product_id}, '${p.name.replace(/'/g, "\\'")}', ${parseFloat(p.selling_price || 0)})"><i data-lucide="pencil"></i></button>` : ''}
+                        </td>
                         <td><strong>${p.company_total}</strong> ${p.uom}</td>
                         <td>
                             ${parseFloat(p.company_total) <= parseInt(p.reorder_point) 
@@ -438,6 +441,37 @@ const TC_App = {
             }
         } catch (e) {
             this.toast('QR scan lookup failed: ' + e.message, 'danger');
+        }
+    },
+
+    async editSellingPrice(productId, productName, currentPrice) {
+        if (!this.hasMinRole('manager')) {
+            this.toast('Only Managers and Admins can update selling prices.', 'warning');
+            return;
+        }
+        const input = prompt(`Enter new Selling Price ($) for "${productName}":`, parseFloat(currentPrice || 0).toFixed(2));
+        if (input === null) return;
+        const newPrice = parseFloat(input);
+        if (isNaN(newPrice) || newPrice <= 0) {
+            this.toast('Please enter a valid selling price greater than 0.', 'warning');
+            return;
+        }
+
+        try {
+            const res = await fetch('api/stock.php?action=update_price', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_id: productId, selling_price: newPrice })
+            });
+            const json = await res.json();
+            if (json.success) {
+                this.toast(json.message, 'success');
+                this.loadStockView();
+            } else {
+                this.toast(json.error || 'Failed to update price.', 'danger');
+            }
+        } catch (e) {
+            this.toast('Price update error: ' + e.message, 'danger');
         }
     },
 

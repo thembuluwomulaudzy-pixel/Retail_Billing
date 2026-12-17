@@ -489,6 +489,31 @@ if ($action === 'delete_stock') {
     }
 }
 
+// 3e. Update Selling Price of an Existing Product from Stock Matrix (Managers & Admins)
+if ($action === 'update_price') {
+    Auth::requireRole(Auth::ROLE_ADMIN, Auth::ROLE_MANAGER);
+    $data = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+
+    $productId = (int)($data['product_id'] ?? 0);
+    $sellingPrice = (float)($data['selling_price'] ?? 0);
+
+    if (!$productId || $sellingPrice <= 0) {
+        Auth::jsonError('Valid product ID and selling price (> 0) are required.');
+    }
+
+    $stmt = $pdo->prepare("UPDATE products SET selling_price = ? WHERE id = ? AND is_active = TRUE RETURNING name");
+    $stmt->execute([$sellingPrice, $productId]);
+    $name = $stmt->fetchColumn();
+    if (!$name) {
+        Auth::jsonError('Product not found.', 404);
+    }
+
+    Auth::jsonSuccess([
+        'product_id' => $productId,
+        'selling_price' => $sellingPrice
+    ], "Updated selling price for '{$name}' to $" . number_format($sellingPrice, 2) . ".");
+}
+
 // 4. Default: Real-time stock summary for active branch
 $branchId = (int)($_GET['branch_id'] ?? $_SESSION['branch_id'] ?? 1);
 $categoryId = !empty($_GET['category_id']) ? (int)$_GET['category_id'] : null;
