@@ -285,6 +285,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                                     <tr>
                                         <th>Product</th>
                                         <th>Category</th>
+                                        <th>Selling Price</th>
                                         <th>Company Total</th>
                                         <th>Stock Status</th>
                                         <th>Actions</th>
@@ -1371,7 +1372,7 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                         </div>
                     </div>
 
-                    <div class="form-grid-3">
+                    <div class="form-grid-2">
                         <div class="form-group">
                             <label>Location *</label>
                             <select id="add-stock-location" class="form-control">
@@ -1383,9 +1384,16 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
                             <label>Quantity to Add *</label>
                             <input type="number" step="0.01" min="0.01" id="add-stock-qty" class="form-control" value="20" required>
                         </div>
+                    </div>
+
+                    <div class="form-grid-2">
                         <div class="form-group">
                             <label>Unit Cost ($)</label>
                             <input type="number" step="0.01" min="0" id="add-stock-cost" class="form-control" placeholder="Auto from product">
+                        </div>
+                        <div class="form-group">
+                            <label>Selling Price ($)</label>
+                            <input type="number" step="0.01" min="0.01" id="add-stock-selling-price" class="form-control" placeholder="Auto from product">
                         </div>
                     </div>
 
@@ -1531,6 +1539,6 @@ $firebaseClientConfig = json_encode(FirebaseService::getClientConfig());
     <script src="assets/js/pos.js?v=20261214e"></script>
     <script src="assets/js/reports.js?v=20261201"></script>
     <script src="assets/js/sp-reports.js?v=20261201"></script>
-    <script src="assets/js/app.js?v=20261216"></script>
+    <script src="assets/js/app.js?v=20261217"></script>
 </body>
 </html>

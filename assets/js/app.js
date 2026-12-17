@@ -244,6 +244,7 @@ const TC_App = {
                             </div>
                         </td>
                         <td>${p.category_name}</td>
+                        <td><strong>$${parseFloat(p.selling_price || 0).toFixed(2)}</strong></td>
                         <td><strong>${p.company_total}</strong> ${p.uom}</td>
                         <td>
                             ${parseFloat(p.company_total) <= parseInt(p.reorder_point) 
@@ -375,7 +376,7 @@ const TC_App = {
                 const pSel = document.getElementById('add-stock-product');
                 if (pSel) {
                     pSel.innerHTML = this._addStockProducts.map(p =>
-                        `<option value="${p.id}" data-cost="${p.cost_price}" data-image="${(p.image_url || '').replace(/"/g, '&quot;')}">${p.name} - Cur: ${p.total_stock} ${p.uom}</option>`
+                        `<option value="${p.id}" data-cost="${p.cost_price}" data-selling="${p.selling_price}" data-image="${(p.image_url || '').replace(/"/g, '&quot;')}">${p.name} - $${parseFloat(p.selling_price || 0).toFixed(2)} (Cur: ${p.total_stock} ${p.uom})</option>`
                     ).join('');
                     if (preselectProductId) {
                         pSel.value = String(preselectProductId);
@@ -485,10 +486,14 @@ const TC_App = {
     onAddStockProductChange() {
         const pSel = document.getElementById('add-stock-product');
         const costInput = document.getElementById('add-stock-cost');
+        const sellInput = document.getElementById('add-stock-selling-price');
         if (!pSel || !costInput) return;
         const opt = pSel.selectedOptions[0];
         if (opt && opt.dataset.cost) {
             costInput.value = parseFloat(opt.dataset.cost).toFixed(2);
+        }
+        if (sellInput && opt && opt.dataset.selling) {
+            sellInput.value = parseFloat(opt.dataset.selling).toFixed(2);
         }
         const preview = document.getElementById('add-stock-img-preview');
         const hidden = document.getElementById('add-stock-image-data');
@@ -574,6 +579,7 @@ const TC_App = {
             location_type: document.getElementById('add-stock-location').value,
             quantity: parseFloat(document.getElementById('add-stock-qty').value || 0),
             unit_cost: document.getElementById('add-stock-cost').value,
+            selling_price: document.getElementById('add-stock-selling-price').value,
             batch_number: document.getElementById('add-stock-batch').value.trim(),
             expiry_date: document.getElementById('add-stock-expiry').value,
             notes: document.getElementById('add-stock-notes').value.trim() || 'Manager manual stock addition',

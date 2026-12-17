@@ -52,7 +52,7 @@ if ($action === 'matrix') {
     }
     $stmt = $pdo->query("
         SELECT 
-            p.id as product_id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.image_url,
+            p.id as product_id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.selling_price, p.cost_price, p.image_url,
             c.name as category_name,
             COALESCE(SUM(CASE WHEN i.branch_id = 1 AND i.location_type = 'SHELF' THEN i.quantity ELSE 0 END), 0) as br1_shelf,
             COALESCE(SUM(CASE WHEN i.branch_id = 1 AND i.location_type = 'BACKROOM' THEN i.quantity ELSE 0 END), 0) as br1_backroom,
@@ -66,7 +66,7 @@ if ($action === 'matrix') {
         JOIN categories c ON p.category_id = c.id
         LEFT JOIN inventory i ON p.id = i.product_id
         WHERE p.is_active = TRUE
-        GROUP BY p.id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.image_url, c.name
+        GROUP BY p.id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.selling_price, p.cost_price, p.image_url, c.name
         ORDER BY p.name ASC
     ");
     Auth::jsonSuccess($stmt->fetchAll());
@@ -219,6 +219,11 @@ if ($action === 'add_stock') {
         if ($imageUrl !== null) {
             $imgStmt = $pdo->prepare("UPDATE products SET image_url = ? WHERE id = ?");
             $imgStmt->execute([$imageUrl, $productId]);
+        }
+
+        if (isset($data['selling_price']) && $data['selling_price'] !== '' && (float)$data['selling_price'] > 0) {
+            $spStmt = $pdo->prepare("UPDATE products SET selling_price = ? WHERE id = ?");
+            $spStmt->execute([(float)$data['selling_price'], $productId]);
         }
 
         $unitCost = isset($data['unit_cost']) && $data['unit_cost'] !== ''
