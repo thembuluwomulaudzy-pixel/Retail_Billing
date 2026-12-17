@@ -401,6 +401,15 @@ function runGrocerySeeder(PDO $pdo): void {
     $stmtSTItem->execute([$stId, $batchIds[1][0]['id']]);
     echo "Stocktake session seeded.\n";
 
+    $eanSeedFile = __DIR__ . '/add_ean13_catalog.php';
+    if (file_exists($eanSeedFile)) {
+        require_once $eanSeedFile;
+        if (function_exists('seedEan13CatalogProducts')) {
+            $added = seedEan13CatalogProducts($pdo);
+            echo "EAN-13 catalog products seeded ({$added} items).\n";
+        }
+    }
+
     echo "\n=== TC LIMITED GROCERY STORE SEED COMPLETED SUCCESSFULLY! ===\n";
 }
 

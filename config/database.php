@@ -103,6 +103,13 @@ class Database {
                     }
                 }
             }
+            $eanSeedFile = __DIR__ . '/../database/add_ean13_catalog.php';
+            if (file_exists($eanSeedFile)) {
+                require_once $eanSeedFile;
+                if (function_exists('seedEan13CatalogProducts')) {
+                    seedEan13CatalogProducts($pdo);
+                }
+            }
         } catch (Throwable $e) {
             error_log("Database initialization check notice: " . $e->getMessage());
         }
