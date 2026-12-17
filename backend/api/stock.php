@@ -43,6 +43,13 @@ function sanitizeImageUrl(?string $raw): ?string {
 
 // 1. Multi-branch comparison matrix
 if ($action === 'matrix') {
+    $eanFile = dirname(__DIR__, 2) . '/database/add_ean13_catalog.php';
+    if (file_exists($eanFile)) {
+        require_once $eanFile;
+        if (function_exists('seedEan13CatalogProducts')) {
+            seedEan13CatalogProducts($pdo);
+        }
+    }
     $stmt = $pdo->query("
         SELECT 
             p.id as product_id, p.sku, p.barcode, p.name, p.uom, p.reorder_point, p.image_url,

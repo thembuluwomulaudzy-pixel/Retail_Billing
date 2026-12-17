@@ -5,9 +5,9 @@
 // =====================================================================
 
 function seedEan13CatalogProducts(PDO $pdo): int {
-    // Fast check: if the last product already exists, skip immediately
-    $exists = $pdo->query("SELECT 1 FROM products WHERE barcode = '5000267014203' LIMIT 1")->fetchColumn();
-    if ($exists) {
+    // Fast check: if all 45 ZIM-* products already exist and are active, skip immediately
+    $existingCount = (int)$pdo->query("SELECT COUNT(*) FROM products WHERE sku LIKE 'ZIM-%' AND is_active = TRUE")->fetchColumn();
+    if ($existingCount >= 45) {
         return 0;
     }
 
@@ -24,6 +24,12 @@ function seedEan13CatalogProducts(PDO $pdo): int {
     $bevId    = (int)($catRows['BEV']  ?? 6);
     $bakeryId = (int)($catRows['BAKE'] ?? 3);
     $alcId    = (int)($catRows['ALC']  ?? $bevId);
+
+    // Fetch active branch IDs dynamically so FK never fails
+    $branchIds = $pdo->query("SELECT id FROM branches WHERE is_active = TRUE ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
+    if (empty($branchIds)) {
+        $branchIds = [1];
+    }
 
     // [category_id, sku, barcode, name, uom, is_perishable, cost_price, selling_price, reorder_point, shelf_life_days]
     $items = [
@@ -81,22 +87,23 @@ function seedEan13CatalogProducts(PDO $pdo): int {
         [$alcId,    'ZIM-072', '5000267014203', 'Johnnie Walker Red Label Whisky (750 ml)', 'unit', false, 16.50, 22.90, 6, 1825],
     ];
 
+    // ON CONFLICT DO NOTHING handles both unique sku and unique barcode
     $stmtProd = $pdo->prepare("
         INSERT INTO products
-        (category_id, sku, barcode, name, uom, is_perishable, cost_price, selling_price, reorder_point, min_stock_level, max_stock_level, shelf_life_days, alert_before_expiry_days)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT (barcode) DO NOTHING
-        RETURNING id
+        (category_id, sku, barcode, name, uom, is_perishable, cost_price, selling_price, reorder_point, min_stock_level, max_stock_level, shelf_life_days, alert_before_expiry_days, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+        ON CONFLICT DO NOTHING
     ");
 
-    $stmtFindByBarcode = $pdo->prepare("SELECT id FROM products WHERE barcode = ? LIMIT 1");
+    $stmtFind = $pdo->prepare("SELECT id FROM products WHERE barcode = ? OR sku = ? LIMIT 1");
+    $stmtActivate = $pdo->prepare("UPDATE products SET is_active = TRUE WHERE id = ? AND is_active = FALSE");
 
     $stmtBatch = $pdo->prepare("
         INSERT INTO product_batches (product_id, batch_number, manufacture_date, expiry_date, unit_cost, status)
         VALUES (?, ?, CURRENT_DATE, ?, ?, 'ACTIVE')
         ON CONFLICT (product_id, batch_number) DO NOTHING
-        RETURNING id
     ");
+    $stmtFindBatch = $pdo->prepare("SELECT id FROM product_batches WHERE product_id = ? AND batch_number = ? LIMIT 1");
 
     $stmtInv = $pdo->prepare("
         INSERT INTO inventory (branch_id, location_type, product_id, batch_id, quantity, updated_at)
@@ -122,23 +129,28 @@ function seedEan13CatalogProducts(PDO $pdo): int {
             $shelfLife,
             $isPerish ? 3 : 30
         ]);
-        $prodId = $stmtProd->fetchColumn();
-        if (!$prodId) {
-            continue; // Already existed
+
+        $stmtFind->execute([$barcode, $sku]);
+        $prodId = (int)$stmtFind->fetchColumn();
+        if ($prodId <= 0) {
+            continue;
         }
-        $prodId = (int)$prodId;
+        $stmtActivate->execute([$prodId]);
         $insertedCount++;
 
         $batchNo = 'LOT-CAT-' . $sku;
         $expDate = date('Y-m-d', strtotime("+{$shelfLife} days"));
         $stmtBatch->execute([$prodId, $batchNo, $expDate, $cost]);
-        $batchId = (int)$stmtBatch->fetchColumn();
+
+        $stmtFindBatch->execute([$prodId, $batchNo]);
+        $batchId = (int)$stmtFindBatch->fetchColumn();
         if ($batchId > 0) {
-            // Seed initial stock on Branch 1 & Branch 2 so products are immediately ready at POS & Stock Matrix
-            $stmtInv->execute([1, 'SHELF', $prodId, $batchId, 24]);
-            $stmtInv->execute([1, 'BACKROOM', $prodId, $batchId, 30]);
-            $stmtInv->execute([2, 'SHELF', $prodId, $batchId, 16]);
-            $stmtInv->execute([2, 'BACKROOM', $prodId, $batchId, 20]);
+            foreach ($branchIds as $idx => $bId) {
+                $shelfQty = ($idx === 0) ? 24 : 16;
+                $backQty = ($idx === 0) ? 30 : 20;
+                $stmtInv->execute([(int)$bId, 'SHELF', $prodId, $batchId, $shelfQty]);
+                $stmtInv->execute([(int)$bId, 'BACKROOM', $prodId, $batchId, $backQty]);
+            }
         }
     }
 
